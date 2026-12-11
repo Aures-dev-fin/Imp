@@ -1,0 +1,2881 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Imp</title>
+  <meta name="description" content="Cartes de révision à répétition espacée (FSRS). Fonctionne hors ligne.">
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1E2221" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Imp">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <style>
+/* Imp — format Anki : simple, sobre, lisible. Clair / sombre. */
+
+:root {
+  --bg: #F7F6F3;
+  --surface: #FFFFFF;
+  --line: #E4E1DA;
+  --ink: #1A1F1E;
+  --muted: #7A817E;
+  --accent: #1F5F55;
+  --accent-soft: #E3EEEA;
+  --on-accent: #FFFFFF;
+
+  --new: #2A64B0;
+  --learn: #C0392B;
+  --due: #1E7A4C;
+
+  --again: #C0392B; --hard: #9A6A12; --good: #1E7A4C; --easy: #2A64B0;
+
+  --serif: ui-serif, "New York", "Iowan Old Style", Palatino, Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161918; --surface: #1E2221; --line: #2E3432; --ink: #E9ECEB; --muted: #8E9794;
+    --accent: #5BB09F; --accent-soft: #20302C; --on-accent: #0A1311;
+    --new: #7FAEEA; --learn: #EF8B80; --due: #6FCB98;
+    --again: #EF8B80; --hard: #E2B866; --good: #6FCB98; --easy: #7FAEEA;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161918; --surface: #1E2221; --line: #2E3432; --ink: #E9ECEB; --muted: #8E9794;
+  --accent: #5BB09F; --accent-soft: #20302C; --on-accent: #0A1311;
+  --new: #7FAEEA; --learn: #EF8B80; --due: #6FCB98;
+  --again: #EF8B80; --hard: #E2B866; --good: #6FCB98; --easy: #7FAEEA;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { margin: 0; font-weight: 600; }
+h1 { font-size: 22px; }
+h2 { font-size: 17px; }
+p { margin: 0; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; }
+kbd { font: 11px/1 var(--mono); padding: 2px 4px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); margin-left: 6px; }
+.muted { color: var(--muted); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.container { max-width: 880px; margin: 0 auto; padding: 0 16px; }
+main.container { padding-top: 28px; padding-bottom: 48px; }
+
+/* ── Barre d'outils (comme Anki : Paquets · Ajouter · Parcourir · Statistiques) ── */
+.topbar { border-bottom: 1px solid var(--line); background: var(--surface); position: sticky; top: 0; z-index: 10; padding-top: env(safe-area-inset-top); }
+.topbar .container { display: flex; align-items: center; height: 48px; gap: 8px; }
+.topbar nav { display: flex; gap: 2px; margin: 0 auto; }
+.topbar nav a { padding: 6px 12px; border-radius: 6px; font-size: 14px; color: var(--muted); }
+.topbar nav a:hover { color: var(--ink); background: var(--bg); }
+.topbar nav a.active { color: var(--ink); font-weight: 600; }
+.topbar .side { width: 36px; display: flex; justify-content: flex-end; }
+.topbar .side:first-child { justify-content: flex-start; }
+@media (max-width: 420px) { .topbar nav a { padding: 6px 7px; font-size: 13.5px; } .topbar .side:first-child { display: none; } }
+body.studying .topbar { display: none; }
+
+/* ── Boutons & champs ── */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px;
+  border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  font-size: 14px; cursor: pointer; white-space: nowrap;
+}
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn.danger { background: var(--again); border-color: var(--again); color: #fff; }
+.btn.danger-ghost { border-color: transparent; background: none; color: var(--again); }
+.btn.ghost { border-color: transparent; background: none; }
+.btn.small { height: 28px; padding: 0 10px; font-size: 13px; }
+.btn:disabled { opacity: .45; cursor: default; }
+.icon-btn { width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: 6px; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 18px; }
+.icon-btn:hover { color: var(--ink); background: var(--bg); }
+.input, select.input, textarea.input {
+  width: 100%; min-height: 36px; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); font: 15px/1.4 var(--sans);
+}
+textarea.input { resize: vertical; min-height: 64px; }
+.input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.input.invalid { border-color: var(--again); }
+.input.narrow { max-width: 120px; }
+.err { color: var(--again); font-size: 12.5px; }
+.warn-line { font-size: 13px; color: var(--hard); }
+.center { text-align: center; }
+.actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+
+/* ── Liste des paquets ── */
+.decks { width: 100%; max-width: 560px; margin: 0 auto; border-collapse: collapse; }
+.decks th { font-size: 12.5px; font-weight: 500; color: var(--muted); text-align: right; padding: 6px 10px; }
+.decks th:first-child { text-align: left; }
+.decks td { padding: 9px 10px; border-top: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+.decks td:first-child { text-align: left; width: 100%; }
+.decks td.gear { padding: 4px; width: 1%; }
+.decks a.deck { font-size: 15.5px; }
+.decks a.deck:hover { text-decoration: underline; text-underline-offset: 3px; }
+.n-new { color: var(--new); } .n-learn { color: var(--learn); } .n-due { color: var(--due); }
+.zero { color: var(--muted) !important; opacity: .5; }
+.today-line { text-align: center; color: var(--muted); font-size: 13.5px; margin-top: 22px; }
+
+/* ── Étude ── */
+.study { min-height: 100dvh; display: flex; flex-direction: column; }
+.study-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; font-size: 13px; color: var(--muted); }
+.study-body { flex: 1; padding: 40px 18px 24px; text-align: center; }
+.card-content { max-width: 680px; margin: 0 auto; animation: fade .15s ease-out; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.front, .back-main { font: 500 clamp(26px, 6vw, 36px)/1.25 var(--serif); }
+.answer-sep { border: 0; border-top: 1px solid var(--line); margin: 22px auto; max-width: 680px; }
+.phon { color: var(--muted); font-size: 15px; margin-top: 4px; }
+.example { font: italic 17px/1.5 var(--serif); color: var(--muted); margin-top: 14px; }
+.example mark { background: none; color: var(--ink); font-style: normal; font-weight: 600; }
+.speak { vertical-align: middle; margin-left: 6px; }
+.type-input { display: block; margin: 22px auto 0; width: min(100%, 360px); text-align: center; font-size: 18px; }
+.diff { display: inline-block; text-align: left; font: 17px/1.6 var(--mono); margin-bottom: 14px; }
+.diff .ok { color: var(--good); } .diff .bad { color: var(--again); text-decoration: line-through; } .diff .miss { color: var(--again); text-decoration: underline; }
+.diff-row { display: flex; gap: 10px; } .diff-label { color: var(--muted); font: 12px/1.9 var(--sans); width: 54px; }
+
+.bottom { border-top: 1px solid var(--line); background: var(--surface); padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); position: sticky; bottom: 0; }
+.bottom-inner { max-width: 680px; margin: 0 auto; display: grid; grid-template-columns: 70px 1fr 70px; align-items: end; gap: 8px; }
+.bottom .side { display: flex; }
+.bottom .side.right { justify-content: flex-end; }
+.bottom .middle { display: grid; justify-items: center; gap: 6px; }
+.counts { font-size: 14px; font-variant-numeric: tabular-nums; }
+.counts .current { text-decoration: underline; text-underline-offset: 3px; }
+.counts .plus { color: var(--muted); margin: 0 4px; }
+.answers { display: grid; grid-template-columns: repeat(4, minmax(58px, 96px)); gap: 6px; }
+.answer { display: grid; justify-items: center; gap: 3px; }
+.answer .ivl { font-size: 12px; color: var(--muted); }
+.answer .btn { width: 100%; padding: 0 6px; }
+.answer.again .btn { color: var(--again); } .answer.hard .btn { color: var(--hard); }
+.answer.good .btn { color: var(--good); } .answer.easy .btn { color: var(--easy); }
+.answer.suggested .btn { border-color: currentColor; }
+.show-answer { min-width: 200px; }
+@media (max-width: 480px) { .bottom-inner { grid-template-columns: 1fr; } .bottom .side { display: none; } }
+.done { max-width: 460px; margin: 40px auto 0; display: grid; gap: 10px; }
+.done h2 { font-family: var(--serif); font-size: 24px; font-weight: 500; }
+
+/* ── Ajouter / modifier ── */
+.add { max-width: 620px; margin: 0 auto; display: grid; gap: 12px; }
+.row { display: grid; grid-template-columns: 90px 1fr; gap: 10px; align-items: center; }
+.row > span { font-size: 13.5px; color: var(--muted); }
+.field { display: grid; gap: 4px; }
+.field > span { font-size: 13.5px; color: var(--muted); }
+.add-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+
+/* ── Parcourir ── */
+.browse-bar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.browse-bar .input { flex: 1; min-width: 180px; }
+.grid { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface); border: 1px solid var(--line); }
+.grid th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12.5px; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.grid td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.grid tbody tr { cursor: pointer; }
+.grid tbody tr:hover td { background: var(--accent-soft); }
+.grid tr.suspended td { color: var(--muted); background: color-mix(in srgb, var(--hard) 9%, transparent); }
+@media (max-width: 600px) { .grid .opt-col { display: none; } }
+
+/* ── Statistiques ── */
+.stats { display: grid; gap: 28px; max-width: 680px; margin: 0 auto; }
+.stats h2 { margin-bottom: 2px; }
+.stats .cap { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+.columns { display: grid; align-items: end; gap: 2px; height: 120px; }
+.columns .col { display: flex; flex-direction: column-reverse; gap: 2px; border-radius: 3px 3px 0 0; overflow: hidden; min-height: 2px; }
+.columns .col .a { background: var(--accent); } .columns .col .b { background: var(--again); opacity: .75; }
+.columns .col.empty-col { background: var(--line); height: 2px; }
+.axis { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+.legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--muted); margin-top: 6px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+.kv { display: grid; grid-template-columns: 1fr auto; font-size: 14.5px; }
+.kv div { padding: 7px 0; border-bottom: 1px solid var(--line); }
+.kv div:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; }
+.tip-pop { position: absolute; z-index: 200; pointer-events: none; padding: 4px 8px; border-radius: 5px; background: var(--ink); color: var(--bg); font-size: 12px; white-space: nowrap; }
+
+/* ── Réglages ── */
+.settings { display: grid; gap: 16px; max-width: 620px; margin: 0 auto; }
+.set-card { display: grid; gap: 12px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.set-row { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
+.set-row .l { display: grid; } .set-row .l small { color: var(--muted); font-size: 12.5px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: 5px 12px; font-size: 13.5px; cursor: pointer; color: var(--muted); }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.check-row { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.check-row input, .set-row input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--accent); }
+
+/* ── Dialogues, toasts ── */
+.dlg { border: 1px solid var(--line); padding: 0; border-radius: 10px; width: min(540px, calc(100vw - 20px)); max-height: calc(100dvh - 24px); background: var(--surface); color: var(--ink); box-shadow: 0 20px 50px -20px rgba(0,0,0,.35); }
+.dlg.wide { width: min(700px, calc(100vw - 20px)); }
+.dlg::backdrop { background: rgba(0,0,0,.3); }
+.dlg-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.dlg-head h2 { font-size: 16px; }
+.dlg-head .icon-btn { font-size: 22px; }
+.dlg-body { padding: 16px; display: grid; gap: 12px; }
+.dlg-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.dlg-actions.spread { justify-content: space-between; }
+.dlg-actions .left, .dlg-actions .right { display: flex; gap: 8px; flex-wrap: wrap; }
+.opts { display: grid; gap: 10px; }
+.opt-group { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px 12px; margin: 0; display: grid; gap: 8px; }
+.opt-group legend { font-size: 12.5px; color: var(--muted); padding: 0 4px; }
+.opt { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; font-size: 14px; }
+.opt-label { display: grid; } .opt-label small { font-size: 12px; }
+.opt .err { grid-column: 1 / -1; }
+.opt.check input { width: 17px; height: 17px; accent-color: var(--accent); }
+.card-list { display: grid; gap: 6px; }
+.card-line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 13.5px; }
+.preview-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.preview-table td, .preview-table th { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); }
+.preview-table th { color: var(--muted); font-weight: 500; }
+.grid-2 { display: grid; gap: 12px; }
+@media (min-width: 600px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+.drop { display: grid; place-items: center; gap: 4px; padding: 18px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 14px; cursor: pointer; text-align: center; }
+.drop:hover, .drop.over { border-color: var(--accent); color: var(--accent); }
+
+#toasts { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 100; display: grid; gap: 6px; width: min(420px, calc(100vw - 20px)); }
+.toast { padding: 9px 14px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 14px; transition: opacity .25s; }
+.toast.warn { background: var(--surface); color: var(--ink); border: 1px solid var(--hard); }
+.toast.out { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+body.studying main.container { max-width: none; padding: 0; }
+.decks th { white-space: nowrap; }
+@media (max-width: 480px) { .decks th, .decks td { padding-left: 6px; padding-right: 6px; } .decks th { font-size: 11.5px; } }
+.head-tools { display: none; gap: 4px; }
+@media (max-width: 480px) { .head-tools { display: flex; } }
+
+/* ── Étude, format « carte » ── */
+.study { --card: #8EE387; --card-ink: #0B140A; --card-back: #10190F; }
+.study-head .tools { display: flex; gap: 4px; }
+.tally { display: flex; justify-content: center; gap: 44px; padding: 2px 0 6px; }
+.tally div { display: grid; justify-items: center; gap: 2px; opacity: .7; }
+.tally div.on { opacity: 1; }
+.tally i { width: 13px; height: 13px; border-radius: 50%; }
+.tally small { font-size: 13.5px; color: var(--muted); }
+.tally b { font: 500 27px/1.15 var(--sans); font-variant-numeric: tabular-nums; }
+.study-body.deck-mode { padding: 10px 20px 8px; display: grid; justify-items: center; align-content: start; gap: 18px; }
+.flip { position: relative; isolation: isolate; width: min(100%, 390px, calc((100dvh - 330px) * 466 / 634)); min-width: 240px; aspect-ratio: 466 / 634;
+  perspective: 1400px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+.flip::after { content: ''; position: absolute; left: 8%; right: 8%; bottom: -16px; height: 60px; border-radius: 0 0 30px 30px; background: var(--surface); box-shadow: 0 12px 30px -14px rgba(0,0,0,.22); z-index: -1; }
+.flip-inner { position: absolute; inset: 0; transition: transform .5s cubic-bezier(.2,.75,.25,1); transform-style: preserve-3d; }
+.flip-inner.flipped { transform: rotateY(180deg); }
+.face { position: absolute; inset: 0; border-radius: 34px; backface-visibility: hidden; -webkit-backface-visibility: hidden; padding: 30px 28px;
+  display: flex; flex-direction: column; justify-content: center; text-align: left; box-shadow: 0 20px 44px -20px rgba(0,0,0,.4); overflow: hidden; }
+.front-face { background: var(--card); color: var(--card-ink); }
+.back-face { background: var(--card-back); color: var(--card); transform: rotateY(180deg); }
+.big { font: 500 clamp(32px, 9.5vw, 48px)/1.08 var(--sans); letter-spacing: -0.025em; overflow-wrap: anywhere; }
+.face .phon2 { margin-top: 14px; font-size: 18px; opacity: .6; }
+.face .dir { position: absolute; top: 24px; left: 28px; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; opacity: .45; }
+.face .eyebrow { position: absolute; top: 44px; left: 28px; right: 28px; font-size: 16px; opacity: .55; }
+.face .ex { position: absolute; left: 28px; right: 84px; bottom: 26px; font: italic 15px/1.45 var(--serif); opacity: .8; }
+.face .ex mark { background: none; color: inherit; font-style: normal; font-weight: 700; }
+.face .spk { position: absolute; right: 18px; bottom: 18px; width: 48px; height: 48px; border-radius: 50%; border: 0; display: grid; place-items: center;
+  background: rgba(255,255,255,.4); color: inherit; cursor: pointer; }
+.back-face .spk { background: rgba(142,227,135,.14); }
+.bottom.round { border: 0; background: transparent; padding-top: 6px; }
+.pads { display: flex; justify-content: center; gap: 14px; }
+.pad { display: grid; justify-items: center; gap: 5px; background: none; border: 0; padding: 0; cursor: pointer; color: var(--muted); font-size: 12.5px; }
+.pad .disc { width: 68px; height: 68px; border-radius: 25px; background: var(--surface); display: grid; place-items: center;
+  box-shadow: 0 12px 26px -14px rgba(0,0,0,.3), 0 0 0 1px var(--line); transition: transform .12s, opacity .2s; }
+.pad:active .disc { transform: scale(.93); }
+.pad svg { width: 30px; height: 30px; }
+.pad.again svg { color: var(--again); } .pad.hard svg { color: var(--hard); } .pad.easy svg { color: var(--easy); } .pad.good svg { color: #3DBB5C; fill: currentColor; fill-opacity: .25; }
+.pads.idle .disc { opacity: .5; }
+.pad.suggested .disc { box-shadow: 0 0 0 2px currentColor; }
+.pad .ivl2 { font-size: 11.5px; opacity: .8; min-height: 1.2em; }
+.hint { text-align: center; font-size: 12.5px; color: var(--muted); margin-top: 10px; }
+.deck-mode .type-input { margin-top: 0; }
+
+/* ── Pastille de synchro ── */
+#settings-link { position: relative; }
+.sync-dot { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; display: none; box-shadow: 0 0 0 2px var(--surface); }
+.sync-dot[data-state="ok"] { display: block; background: #3DBB5C; }
+.sync-dot[data-state="pending"], .sync-dot[data-state="syncing"] { display: block; background: #E2A93B; }
+.sync-dot[data-state="syncing"] { animation: pulse 1s ease-in-out infinite alternate; }
+.sync-dot[data-state="error"] { display: block; background: var(--again); }
+@keyframes pulse { from { opacity: 1; } to { opacity: .35; } }
+
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container">
+      <div class="side"></div>
+      <nav aria-label="Navigation">
+        <a href="#/decks" data-route="decks">Packs</a>
+        <a href="#/add" data-route="add">Ajouter</a>
+        <a href="#/browse" data-route="browse">Parcourir</a>
+        <a href="#/stats" data-route="stats">Statistiques</a>
+      </nav>
+      <div class="side"><a class="icon-btn" href="#/settings" data-route="settings" title="Réglages" aria-label="Réglages" id="settings-link"></a></div>
+    </div>
+  </header>
+
+  <main id="view" class="container" tabindex="-1"></main>
+
+  <script>
+/*
+ * Planificateur de répétition espacée — port JavaScript du planificateur d'Anki, avec ses deux algorithmes :
+ *
+ *  • FSRS-6 (par défaut) : modélise la mémoire de CHAQUE carte par une stabilité S (jours au bout desquels la
+ *    probabilité de rappel tombe à 90 %) et une difficulté D (1-10). L'intervalle choisi est celui où la
+ *    probabilité de se souvenir atteint la « rétention souhaitée » (90 % par défaut).
+ *    Source : open-spaced-repetition/fsrs-rs, src/model_v6.rs + inference_v6.rs (paramètres par défaut).
+ *  • SM-2 « Anki » : règles fixes (facilité 250 %, ×1,2 / ×2,5 / ×1,3…).
+ *
+ * Intégration (étapes d'apprentissage, fuzz, réapprentissage, sangsues, contraintes hard < good < easy) :
+ *   ankitects/anki, rslib/src/scheduler/states/{learning,review,relearning,steps,fuzz}.rs, deckconfig/mod.rs
+ * Anki (AGPL v3+) et fsrs-rs (BSD-3) : ce port en est un travail dérivé.
+ *
+ * Tout est pur (aucun accès au DOM ni au stockage) pour être testable hors navigateur.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Scheduler = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const DAY = 86400; // secondes
+  const MINIMUM_EASE = 1.3;
+  const EASE_AGAIN_DELTA = -0.2;
+  const EASE_HARD_DELTA = -0.15;
+  const EASE_EASY_DELTA = 0.15;
+  const RATING_KEYS = [null, 'again', 'hard', 'good', 'easy'];
+
+  // FSRS-6 : paramètres par défaut (fsrs-rs, FSRS6_DEFAULT_PARAMETERS) — w[20] est le « decay » de la courbe d'oubli.
+  const FSRS6_DEFAULT_PARAMETERS = Object.freeze([
+    0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722, 0.1666, 0.796,
+    1.4835, 0.0614, 0.2629, 1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542
+  ]);
+  const S_MIN = 0.0001, S_MAX = 36500, D_MIN = 1, D_MAX = 10;
+
+  // Valeurs par défaut d'Anki (deckconfig/mod.rs)
+  const DEFAULT_CONFIG = Object.freeze({
+    algorithm: 'fsrs',          // 'fsrs' | 'sm2'
+    desiredRetention: 0.9,      // FSRS : probabilité de rappel visée au moment de la révision
+    fsrsParams: FSRS6_DEFAULT_PARAMETERS,
+    learnSteps: [1, 10],        // minutes
+    relearnSteps: [10],         // minutes
+    newPerDay: 20,
+    reviewsPerDay: 200,
+    initialEase: 2.5,           // SM-2
+    easyMultiplier: 1.3,        // SM-2 : « bonus facile »
+    hardMultiplier: 1.2,        // SM-2 : intervalle « difficile »
+    lapseMultiplier: 0.0,       // SM-2 : nouvel intervalle après un oubli
+    intervalMultiplier: 1.0,    // SM-2 : modificateur d'intervalle
+    maximumReviewInterval: 36500,
+    minimumLapseInterval: 1,
+    graduatingIntervalGood: 1,  // SM-2 (jours)
+    graduatingIntervalEasy: 4,  // SM-2 (jours)
+    leechThreshold: 8,
+    leechAction: 'tag',         // 'tag' | 'suspend'
+    learnAheadSecs: 1200,       // « limite d'anticipation » : 20 min
+    rolloverHour: 4,            // le « jour » change à 4 h
+    burySiblings: true          // écart volontaire par rapport à Anki (défaut : false)
+  });
+
+  const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+
+  // ───────────────────────────── Temps ─────────────────────────────
+
+  /** Numéro du « jour d'étude » (jours depuis l'epoch, heure locale, décalé par le rollover). */
+  function dayNumber(nowMs, rolloverHour = 4) {
+    const off = new Date(nowMs).getTimezoneOffset() * 60000;
+    return Math.floor((nowMs - off - rolloverHour * 3600000) / 86400000);
+  }
+
+  /** Timestamp (ms) du début du jour d'étude `day`. */
+  function dayStartMs(day, rolloverHour = 4, refMs = Date.now()) {
+    const off = new Date(refMs).getTimezoneOffset() * 60000;
+    return day * 86400000 + rolloverHour * 3600000 + off;
+  }
+
+  // ───────────────────────────── FSRS-6 ─────────────────────────────
+
+  function forgettingCurve(w, t, s) {
+    s = Math.max(s, S_MIN);
+    const decay = -w[20];
+    const factor = Math.pow(0.9, 1 / decay) - 1;
+    t = Math.round(Math.max(t, 0));
+    return Math.pow((t / s) * factor + 1, decay);
+  }
+
+  /** Nombre de jours (réel) au bout duquel la probabilité de rappel atteint `desiredRetention`. */
+  function fsrsNextInterval(w, stability, desiredRetention) {
+    stability = Math.max(stability, S_MIN);
+    desiredRetention = clamp(desiredRetention, 0.0001, 0.9999);
+    const decay = -w[20];
+    const factor = Math.pow(0.9, 1 / decay) - 1;
+    return clamp((stability / factor) * (Math.pow(desiredRetention, 1 / decay) - 1), 0, S_MAX);
+  }
+
+  const initDifficulty = (w, rating) => w[4] - Math.exp(w[5] * (rating - 1)) + 1;
+
+  function stabilityAfterSuccess(w, s, r, d, rating) {
+    const hardPenalty = rating === 2 ? w[15] : 1;
+    const easyBonus = rating === 4 ? w[16] : 1;
+    return clamp(s * (Math.exp(w[8]) * (11 - d) * Math.pow(s, -w[9]) * (Math.exp((1 - r) * w[10]) - 1) * hardPenalty * easyBonus + 1), S_MIN, S_MAX);
+  }
+  function stabilityAfterFailure(w, s, r, d) {
+    const newSMin = s / Math.exp(w[17] * w[18]);
+    const newS = w[11] * Math.pow(d, -w[12]) * (Math.pow(s + 1, w[13]) - 1) * Math.exp((1 - r) * w[14]);
+    return clamp(Math.min(newS, newSMin), S_MIN, S_MAX);
+  }
+  function stabilityShortTerm(w, s, rating) {
+    const sinc = Math.exp(w[17] * (rating - 3 + w[18])) * Math.pow(s, -w[19]);
+    return clamp(s * (rating >= 2 ? Math.max(sinc, 1) : sinc), S_MIN, S_MAX);
+  }
+  function nextDifficulty(w, d, rating) {
+    const deltaD = -w[6] * (rating - 3);
+    const newD = d + ((10 - d) / 9) * deltaD;
+    // retour progressif vers la difficulté « facile » initiale
+    return clamp(w[7] * initDifficulty(w, 4) + (1 - w[7]) * newD, D_MIN, D_MAX);
+  }
+
+  /** Un pas du modèle : mémoire après une réponse `rating` donnée `deltaT` jours après la précédente. */
+  function fsrsStep(w, deltaT, rating, memory) {
+    if (!memory) {
+      return {
+        stability: clamp(w[rating - 1], S_MIN, S_MAX),
+        difficulty: clamp(initDifficulty(w, rating), D_MIN, D_MAX)
+      };
+    }
+    const t = Math.round(Math.max(deltaT, 0));
+    const s = clamp(memory.stability, S_MIN, S_MAX);
+    const d = clamp(memory.difficulty, D_MIN, D_MAX);
+    const r = forgettingCurve(w, t, s);
+    const stability = t === 0 ? stabilityShortTerm(w, s, rating)
+      : rating === 1 ? stabilityAfterFailure(w, s, r, d)
+        : stabilityAfterSuccess(w, s, r, d, rating);
+    return { stability, difficulty: nextDifficulty(w, d, rating) };
+  }
+
+  /** États mémoire + intervalle idéal pour chacun des 4 boutons. */
+  function fsrsNextStates(w, memory, desiredRetention, elapsedDays) {
+    const out = {};
+    for (let rating = 1; rating <= 4; rating++) {
+      const m = fsrsStep(w, elapsedDays, rating, memory);
+      out[RATING_KEYS[rating]] = { memory: m, interval: fsrsNextInterval(w, m.stability, desiredRetention) };
+    }
+    return out;
+  }
+
+  /** Convertit une carte SM-2 (facilité, intervalle) en mémoire FSRS — utile à l'import depuis Anki. */
+  function memoryFromSm2(w, ease, interval, sm2Retention = 0.9) {
+    const decay = -w[20];
+    const factor = Math.pow(0.9, 1 / decay) - 1;
+    const stability = (Math.max(interval, S_MIN) * factor) / (Math.pow(sm2Retention, 1 / decay) - 1);
+    const difficulty = 11 - (ease - 1) / (Math.exp(w[8]) * Math.pow(stability, -w[9]) * Math.expm1((1 - sm2Retention) * w[10]));
+    if (!isFinite(stability) || !isFinite(difficulty)) return null;
+    return { stability, difficulty: clamp(difficulty, D_MIN, D_MAX) };
+  }
+
+  // ───────────────────────────── Fuzz ─────────────────────────────
+  // Anki dérive un « fuzz factor » ∈ [0,1) d'une graine propre à la carte : l'intervalle
+  // affiché sur le bouton est exactement celui qui sera appliqué.
+
+  function xmur3(str) {
+    let h = 1779033703 ^ str.length;
+    for (let i = 0; i < str.length; i++) {
+      h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+      h = (h << 13) | (h >>> 19);
+    }
+    return function () {
+      h = Math.imul(h ^ (h >>> 16), 2246822507);
+      h = Math.imul(h ^ (h >>> 13), 3266489909);
+      return (h ^= h >>> 16) >>> 0;
+    };
+  }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function fuzzFactorFor(card) {
+    return mulberry32(xmur3(card.id + ':' + card.reps)())();
+  }
+
+  const FUZZ_RANGES = [
+    { start: 2.5, end: 7, factor: 0.15 },
+    { start: 7, end: 20, factor: 0.1 },
+    { start: 20, end: Infinity, factor: 0.05 }
+  ];
+
+  function fuzzDelta(interval) {
+    if (interval < 2.5) return 0;
+    return FUZZ_RANGES.reduce(
+      (d, r) => d + r.factor * Math.max(Math.min(interval, r.end) - r.start, 0), 1);
+  }
+  function fuzzBounds(interval) {
+    const d = fuzzDelta(interval);
+    return [Math.round(interval - d), Math.round(interval + d)];
+  }
+  function constrainedFuzzBounds(interval, minimum, maximum) {
+    minimum = Math.min(minimum, maximum);
+    interval = clamp(interval, minimum, maximum);
+    let [lower, upper] = fuzzBounds(interval);
+    lower = clamp(lower, minimum, maximum);
+    upper = clamp(upper, minimum, maximum);
+    if (upper === lower && upper > 2 && upper < maximum) upper = lower + 1;
+    return [lower, upper];
+  }
+  function withReviewFuzz(fuzzFactor, interval, minimum, maximum) {
+    if (fuzzFactor != null) {
+      const [lower, upper] = constrainedFuzzBounds(interval, minimum, maximum);
+      return Math.floor(lower + fuzzFactor * (1 + upper - lower));
+    }
+    return clamp(Math.round(interval), minimum, maximum);
+  }
+  /** FSRS : le fuzz ne doit pas faire régresser un intervalle qui a peu grandi. */
+  function minimumReviewFuzzInterval(interval, previous, maximum) {
+    const rounded = Math.round(interval);
+    const [, upper] = constrainedFuzzBounds(interval, 1, maximum);
+    if (rounded > previous) return previous + 1;
+    if (previous <= upper) return previous;
+    return 0;
+  }
+
+  // ───────────────────────────── Étapes d'apprentissage ─────────────────────────────
+
+  const toSecs = (min) => Math.floor(min * 60);
+  const maybeRoundInDays = (secs) => (secs > DAY ? Math.round(secs / DAY) * DAY : secs);
+
+  function makeSteps(steps) {
+    const len = steps.length;
+    const secsAt = (i) => (i >= 0 && i < len ? toSecs(steps[i]) : null);
+    const getIndex = (remaining) => Math.min(Math.max(len - (remaining % 1000), 0), Math.max(len - 1, 0));
+    const hardFirst = (againSecs) => {
+      const next = secsAt(1);
+      if (next != null) return maybeRoundInDays(Math.floor((againSecs + next) / 2));
+      return maybeRoundInDays(Math.min(Math.floor((againSecs * 3) / 2), againSecs + DAY));
+    };
+    return {
+      isEmpty: () => len === 0,
+      againDelay: () => secsAt(0),
+      hardDelay(remaining) {
+        const idx = getIndex(remaining);
+        let cur = secsAt(idx);
+        if (cur == null && len) cur = toSecs(steps[0]);
+        if (cur == null) return null;
+        return idx === 0 ? hardFirst(cur) : cur;
+      },
+      goodDelay(remaining) { return secsAt(getIndex(remaining) + 1); },
+      remainingForGood(remaining) { return Math.max(len - (getIndex(remaining) + 1), 0); },
+      remainingForFailed: () => len
+    };
+  }
+
+  // ───────────────────────────── États ─────────────────────────────
+  // { kind:'new' }
+  // { kind:'learning',   remaining, scheduledSecs, memory }
+  // { kind:'review',     scheduledDays, elapsedDays, ease, lapses, leeched, memory }
+  // { kind:'relearning', remaining, scheduledSecs, review:{…état review}, memory }
+  // memory = { stability, difficulty } (FSRS) ou undefined (SM-2)
+
+  /** fsrs = résultat de fsrsNextStates pour la carte, ou null en mode SM-2. */
+  function buildContext(cfg, fuzz, fsrs = null) {
+    return { cfg, fuzz, fsrs, steps: makeSteps(cfg.learnSteps), relearn: makeSteps(cfg.relearnSteps) };
+  }
+  function minMax(ctx, minimum) {
+    const maximum = Math.max(ctx.cfg.maximumReviewInterval, 1);
+    return [clamp(minimum, 1, maximum), maximum];
+  }
+  const fuzzed = (ctx, interval, minimum, maximum) => withReviewFuzz(ctx.fuzz, interval, minimum, maximum);
+  const memOf = (ctx, key) => (ctx.fsrs ? ctx.fsrs[key].memory : undefined);
+
+  // ── Apprentissage (une carte « nouvelle » se comporte comme une carte en apprentissage ratée)
+  function learnNext(st, ctx) {
+    const { cfg, steps, fsrs } = ctx;
+    const [minimum, maximum] = minMax(ctx, 1);
+    const graduate = (key) => ({
+      kind: 'review',
+      scheduledDays: fuzzed(ctx, Math.max(Math.round(fsrs ? fsrs[key].interval : cfg.graduatingIntervalGood), 1), minimum, maximum),
+      elapsedDays: 0, ease: cfg.initialEase, lapses: 0, leeched: false, memory: memOf(ctx, key)
+    });
+    const step = (key, remaining, secs) => ({ kind: 'learning', remaining, scheduledSecs: secs, memory: memOf(ctx, key) });
+
+    const again = steps.againDelay();
+    const hard = steps.hardDelay(st.remaining);
+    const good = steps.goodDelay(st.remaining);
+
+    let easyMin = minimum, easyInterval = cfg.graduatingIntervalEasy;
+    if (fsrs) {
+      easyMin = fuzzed(ctx, fsrs.good.interval, minimum, maximum) + 1;
+      easyInterval = Math.max(Math.round(fsrs.easy.interval), 1);
+    }
+    return {
+      again: again != null ? step('again', steps.remainingForFailed(), again) : graduate('again'),
+      hard: hard != null ? step('hard', st.remaining, hard) : graduate('hard'),
+      good: good != null ? step('good', steps.remainingForGood(st.remaining), good) : graduate('good'),
+      easy: {
+        kind: 'review', scheduledDays: fuzzed(ctx, easyInterval, easyMin, maximum),
+        elapsedDays: 0, ease: cfg.initialEase, lapses: 0, leeched: false, memory: memOf(ctx, 'easy')
+      }
+    };
+  }
+
+  // ── Révision
+  function leechThresholdMet(lapses, threshold) {
+    if (threshold > 0) {
+      const half = Math.max(Math.ceil(threshold / 2), 1);
+      return lapses >= threshold && (lapses - threshold) % half === 0;
+    }
+    return false;
+  }
+
+  function constrainPassing(ctx, interval, minimum, fuzz) {
+    if (!ctx.fsrs) interval *= ctx.cfg.intervalMultiplier;
+    const [min, max] = minMax(ctx, minimum);
+    return fuzz ? fuzzed(ctx, interval, min, max) : clamp(Math.round(interval), min, max);
+  }
+
+  const daysLate = (st) => st.elapsedDays - st.scheduledDays;
+
+  function passingFsrs(st, ctx) {
+    const f = ctx.fsrs, max = ctx.cfg.maximumReviewInterval;
+    const minFor = (key) => minimumReviewFuzzInterval(f[key].interval, st.scheduledDays, max);
+    const hard = constrainPassing(ctx, f.hard.interval, Math.max(minFor('hard'), 1), true);
+    const good = constrainPassing(ctx, f.good.interval, Math.max(minFor('good'), hard + 1), true);
+    const easy = constrainPassing(ctx, f.easy.interval, Math.max(minFor('easy'), good + 1), true);
+    return [hard, good, easy];
+  }
+
+  function passingNonEarly(st, ctx) {
+    const cfg = ctx.cfg;
+    const current = Math.max(st.scheduledDays, 1);
+    const late = Math.max(daysLate(st), 0);
+    const hardFactor = cfg.hardMultiplier;
+    const hardMin = hardFactor <= 1 ? 0 : st.scheduledDays + 1;
+    const hard = constrainPassing(ctx, current * hardFactor, hardMin, true);
+    const goodMin = hardFactor <= 1 ? st.scheduledDays + 1 : hard + 1;
+    const good = constrainPassing(ctx, (current + late / 2) * st.ease, goodMin, true);
+    const easy = constrainPassing(ctx, (current + late) * st.ease * cfg.easyMultiplier, good + 1, true);
+    return [hard, good, easy];
+  }
+
+  function passingEarly(st, ctx) {
+    const cfg = ctx.cfg;
+    const scheduled = Math.max(st.scheduledDays, 1);
+    const elapsed = st.elapsedDays;
+    const factor = cfg.hardMultiplier;
+    const hard = constrainPassing(ctx, Math.max(elapsed * factor, scheduled * (factor / 2)), 0, false);
+    const good = constrainPassing(ctx, Math.max(elapsed * st.ease, scheduled), 0, false);
+    const reducedBonus = cfg.easyMultiplier - (cfg.easyMultiplier - 1) / 2;
+    const easy = constrainPassing(ctx, Math.max(elapsed * st.ease, scheduled) * reducedBonus, 0, false);
+    return [hard, good, easy];
+  }
+
+  /** Intervalle (jours, réel) après un oubli. En FSRS le fuzz est appliqué à la sortie du réapprentissage. */
+  function failingReviewInterval(st, ctx) {
+    if (ctx.fsrs) return ctx.fsrs.again.interval;
+    const [min, max] = minMax(ctx, ctx.cfg.minimumLapseInterval);
+    return fuzzed(ctx, Math.max(st.scheduledDays, 1) * ctx.cfg.lapseMultiplier, min, max);
+  }
+
+  function reviewAnswerAgain(st, ctx) {
+    const lapses = st.lapses + 1;
+    const leeched = leechThresholdMet(lapses, ctx.cfg.leechThreshold);
+    const memory = memOf(ctx, 'again');
+    const againReview = {
+      kind: 'review',
+      scheduledDays: Math.max(Math.round(failingReviewInterval(st, ctx)), 1),
+      elapsedDays: 0,
+      ease: Math.max(st.ease + EASE_AGAIN_DELTA, MINIMUM_EASE),
+      lapses, leeched, memory
+    };
+    const delay = ctx.relearn.againDelay();
+    if (delay != null) {
+      return { kind: 'relearning', remaining: ctx.relearn.remainingForFailed(), scheduledSecs: delay, review: againReview, memory };
+    }
+    return againReview;
+  }
+
+  function reviewNext(st, ctx) {
+    const [hard, good, easy] = ctx.fsrs ? passingFsrs(st, ctx)
+      : daysLate(st) < 0 ? passingEarly(st, ctx) : passingNonEarly(st, ctx);
+    return {
+      again: reviewAnswerAgain(st, ctx),
+      hard: { ...st, scheduledDays: hard, elapsedDays: 0, ease: Math.max(st.ease + EASE_HARD_DELTA, MINIMUM_EASE), memory: memOf(ctx, 'hard') },
+      good: { ...st, scheduledDays: good, elapsedDays: 0, memory: memOf(ctx, 'good') },
+      easy: { ...st, scheduledDays: easy, elapsedDays: 0, ease: st.ease + EASE_EASY_DELTA, memory: memOf(ctx, 'easy') }
+    };
+  }
+
+  // ── Réapprentissage (après un oubli)
+  function relearnNext(st, ctx) {
+    const { relearn, fsrs } = ctx;
+    const [minimum, maximum] = minMax(ctx, 1);
+    const review = st.review;
+    const toReview = (key, days) => ({ ...review, elapsedDays: 0, memory: memOf(ctx, key), ...(days != null ? { scheduledDays: days } : {}) });
+    const fsrsDays = (key) => fuzzed(ctx, Math.max(Math.round(fsrs[key].interval), 1), minimum, maximum);
+    const stay = (key, patch) => ({ ...st, ...patch, memory: memOf(ctx, key), review: toReview(key) });
+
+    const again = relearn.againDelay();
+    const hard = relearn.hardDelay(st.remaining);
+    const good = relearn.goodDelay(st.remaining);
+
+    let easyDays = review.scheduledDays + 1;
+    if (fsrs) {
+      const goodDays = fuzzed(ctx, fsrs.good.interval, minimum, maximum);
+      easyDays = fuzzed(ctx, Math.max(Math.round(fsrs.easy.interval), 1), goodDays + 1, maximum);
+    }
+    return {
+      again: again != null
+        ? { ...st, remaining: relearn.remainingForFailed(), scheduledSecs: again, memory: memOf(ctx, 'again'),
+            review: toReview('again', Math.max(Math.round(failingReviewInterval(review, ctx)), 1)) }
+        : toReview('again', fsrs ? fsrsDays('again') : undefined),
+      hard: hard != null ? stay('hard', { scheduledSecs: hard }) : toReview('hard', fsrs ? fsrsDays('hard') : undefined),
+      good: good != null
+        ? stay('good', { scheduledSecs: good, remaining: relearn.remainingForGood(st.remaining) })
+        : toReview('good', fsrs ? fsrsDays('good') : undefined),
+      easy: toReview('easy', easyDays)
+    };
+  }
+
+  function nextStates(st, ctx) {
+    switch (st.kind) {
+      case 'new':
+        return learnNext({ kind: 'learning', remaining: ctx.steps.remainingForFailed(), scheduledSecs: 0 }, ctx);
+      case 'learning': return learnNext(st, ctx);
+      case 'review': return reviewNext(st, ctx);
+      case 'relearning': return relearnNext(st, ctx);
+      default: throw new Error('état inconnu : ' + st.kind);
+    }
+  }
+
+  // ───────────────────────────── Carte ⇄ état ─────────────────────────────
+  // Carte stockée :
+  // { id, noteId, deckId, ord, type:'new'|'learning'|'review'|'relearning',
+  //   due (position si new · timestamp ms si learning/relearning · n° de jour si review),
+  //   ivl (jours), ease, reps, lapses, left, suspended, buriedUntil, leech,
+  //   stability, difficulty (FSRS), lastReviewDay }
+
+  function cardMemory(card, cfg) {
+    if (card.stability > 0 && card.difficulty > 0) return { stability: card.stability, difficulty: card.difficulty };
+    // Carte déjà révisée sans état FSRS (passage SM-2 → FSRS, import Anki) : on le déduit de l'intervalle et de la facilité.
+    if ((card.type === 'review' || card.type === 'relearning') && card.ivl > 0) {
+      return memoryFromSm2(cfg.fsrsParams || FSRS6_DEFAULT_PARAMETERS, card.ease || cfg.initialEase, card.ivl, 0.9);
+    }
+    return null;
+  }
+
+  function daysSinceLastReview(card, today) {
+    if (card.lastReviewDay != null) return Math.max(today - card.lastReviewDay, 0);
+    if (card.type === 'review' || card.type === 'relearning') return Math.max(today - (card.due - card.ivl), 0);
+    return 0;
+  }
+
+  /** Contexte complet pour une carte : fuzz propre à la carte + prédictions FSRS si activé. */
+  function contextFor(card, cfg, today) {
+    let fsrs = null;
+    if (cfg.algorithm === 'fsrs') {
+      const w = cfg.fsrsParams || FSRS6_DEFAULT_PARAMETERS;
+      fsrs = fsrsNextStates(w, cardMemory(card, cfg), cfg.desiredRetention, daysSinceLastReview(card, today));
+    }
+    return buildContext(cfg, fuzzFactorFor(card), fsrs);
+  }
+
+  function cardToState(card, today) {
+    const review = () => ({
+      kind: 'review', scheduledDays: card.ivl, elapsedDays: card.type === 'review' ? Math.max(today - (card.due - card.ivl), 0) : 0,
+      ease: card.ease || DEFAULT_CONFIG.initialEase, lapses: card.lapses, leeched: false
+    });
+    switch (card.type) {
+      case 'new': return { kind: 'new' };
+      case 'learning': return { kind: 'learning', remaining: card.left, scheduledSecs: 0 };
+      case 'review': return review();
+      case 'relearning': return { kind: 'relearning', remaining: card.left, scheduledSecs: 0, review: review() };
+      default: throw new Error('type de carte inconnu : ' + card.type);
+    }
+  }
+
+  function stateToCardPatch(st, now, today) {
+    const mem = st.memory ? { stability: st.memory.stability, difficulty: st.memory.difficulty } : { stability: null, difficulty: null };
+    switch (st.kind) {
+      case 'learning':
+        return { type: 'learning', left: st.remaining, due: now + st.scheduledSecs * 1000, ...mem };
+      case 'review':
+        return { type: 'review', left: 0, due: today + st.scheduledDays, ivl: st.scheduledDays, ease: st.ease, lapses: st.lapses, ...mem };
+      case 'relearning':
+        return {
+          type: 'relearning', left: st.remaining, due: now + st.scheduledSecs * 1000,
+          ivl: st.review.scheduledDays, ease: st.review.ease, lapses: st.review.lapses, ...mem
+        };
+      default: throw new Error('état inattendu : ' + st.kind);
+    }
+  }
+
+  const stateDelaySecs = (st) => (st.kind === 'review' ? st.scheduledDays * DAY : st.scheduledSecs);
+  const stateLeeched = (st) => (st.kind === 'review' ? st.leeched : st.kind === 'relearning' ? st.review.leeched : false);
+
+  /** Libellé d'intervalle court : « <1 min », « 10 min », « 4 j », « 1,2 mois ». */
+  function formatInterval(secs) {
+    const n = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+    if (secs < 60) return '<1 min';
+    if (secs < 3600) return Math.round(secs / 60) + ' min';
+    if (secs < DAY) return n(secs / 3600) + ' h';
+    const days = secs / DAY;
+    if (days < 30) return Math.round(days) + ' j';
+    if (days < 365) return n(days / 30) + ' mois';
+    return n(days / 365) + (days / 365 >= 2 ? ' ans' : ' an');
+  }
+
+  /** Les 4 boutons : [{rating, label, secs}] pour À revoir / Difficile / Bien / Facile. */
+  function previewAnswers(card, cfg, now) {
+    const today = dayNumber(now, cfg.rolloverHour);
+    const next = nextStates(cardToState(card, today), contextFor(card, cfg, today));
+    return [1, 2, 3, 4].map((rating) => {
+      const secs = stateDelaySecs(next[RATING_KEYS[rating]]);
+      return { rating, secs, label: formatInterval(secs) };
+    });
+  }
+
+  /** Applique une réponse. Retourne { card, revlog, leeched } sans muter la carte d'origine. */
+  function answerCard(card, rating, cfg, now, opts = {}) {
+    const today = dayNumber(now, cfg.rolloverHour);
+    const cur = cardToState(card, today);
+    const next = nextStates(cur, contextFor(card, cfg, today))[RATING_KEYS[rating]];
+    const newCard = { ...card, ...stateToCardPatch(next, now, today), reps: card.reps + 1, lastReviewDay: today };
+    const leeched = stateLeeched(next);
+    if (leeched) newCard.leech = true;
+    const ivlOf = (st) => (st.kind === 'review' ? st.scheduledDays : -stateDelaySecs(st));
+    const revlog = {
+      id: now, cardId: card.id, deckId: card.deckId, rating,
+      kind: cur.kind === 'new' || cur.kind === 'learning' ? 'learn' : cur.kind === 'review' ? 'review' : 'relearn',
+      first: cur.kind === 'new',
+      ivl: ivlOf(next),
+      lastIvl: cur.kind === 'review' ? cur.scheduledDays : cur.kind === 'relearning' ? cur.review.scheduledDays : 0,
+      ease: Math.round((newCard.ease || 0) * 1000) / 1000,
+      timeMs: opts.timeMs || 0
+    };
+    return { card: newCard, revlog, leeched };
+  }
+
+  /** Probabilité (0-1) de se souvenir de la carte maintenant, selon FSRS. null si jamais révisée. */
+  function retrievability(card, cfg, now) {
+    const mem = cardMemory(card, cfg);
+    if (!mem) return null;
+    const today = dayNumber(now, cfg.rolloverHour);
+    return forgettingCurve(cfg.fsrsParams || FSRS6_DEFAULT_PARAMETERS, daysSinceLastReview(card, today), mem.stability);
+  }
+
+  // ───────────────────────────── File d'attente ─────────────────────────────
+
+  const isBuried = (c, today) => c.buriedUntil != null && c.buriedUntil > today;
+  const isActive = (c, today) => !c.suspended && !isBuried(c, today);
+
+  /** Répartit régulièrement les nouvelles cartes parmi les révisions. */
+  function mixNewWithReviews(reviews, news) {
+    const total = reviews.length + news.length;
+    const out = [];
+    let ri = 0, ni = 0;
+    for (let i = 0; i < total; i++) {
+      const wantNew = Math.round(((i + 1) * news.length) / total);
+      if (ni < news.length && (ni < wantNew || ri >= reviews.length)) out.push(news[ni++]);
+      else out.push(reviews[ri++]);
+    }
+    return out;
+  }
+
+  /**
+   * File du moment pour un ensemble de cartes (en général un paquet).
+   * counters = { newDone, reviewDone } : cartes déjà vues aujourd'hui (limites quotidiennes).
+   * Retourne { next, kind, counts:{new,learning,review}, nextLearningAt }.
+   */
+  function buildStudyQueue(cards, cfg, now, counters = { newDone: 0, reviewDone: 0 }) {
+    const today = dayNumber(now, cfg.rolloverHour);
+    const active = cards.filter((c) => isActive(c, today));
+
+    const learning = active
+      .filter((c) => c.type === 'learning' || c.type === 'relearning')
+      .sort((a, b) => a.due - b.due);
+    const learningDue = learning.filter((c) => c.due <= now);
+    const learningAhead = learning.filter((c) => c.due > now && c.due <= now + cfg.learnAheadSecs * 1000);
+
+    const noise = (c) => xmur3(c.id)();
+    const reviews = active
+      .filter((c) => c.type === 'review' && c.due <= today)
+      .sort((a, b) => a.due - b.due || noise(a) - noise(b))
+      .slice(0, Math.max(cfg.reviewsPerDay - counters.reviewDone, 0));
+    const news = active
+      .filter((c) => c.type === 'new')
+      .sort((a, b) => a.due - b.due || a.ord - b.ord)
+      .slice(0, Math.max(cfg.newPerDay - counters.newDone, 0));
+
+    const main = mixNewWithReviews(reviews, news);
+    const counts = { new: news.length, learning: learning.length, review: reviews.length };
+
+    let next = null, kind = null;
+    if (learningDue.length) { next = learningDue[0]; kind = 'learning'; }
+    else if (main.length) { next = main[0]; kind = main[0].type === 'new' ? 'new' : 'review'; }
+    else if (learningAhead.length) { next = learningAhead[0]; kind = 'learning'; }
+
+    return { next, kind, counts, nextLearningAt: learning.length ? learning[0].due : null };
+  }
+
+  return {
+    DEFAULT_CONFIG, DAY, MINIMUM_EASE, FSRS6_DEFAULT_PARAMETERS,
+    dayNumber, dayStartMs,
+    withReviewFuzz, constrainedFuzzBounds, fuzzDelta, fuzzFactorFor, leechThresholdMet, minimumReviewFuzzInterval,
+    makeSteps, buildContext, contextFor, nextStates, cardToState, stateToCardPatch,
+    previewAnswers, answerCard, formatInterval, buildStudyQueue, mixNewWithReviews, retrievability,
+    fsrs: { forgettingCurve, nextInterval: fsrsNextInterval, step: fsrsStep, nextStates: fsrsNextStates, memoryFromSm2, initDifficulty }
+  };
+});
+
+</script>
+  <script>
+/* Utilitaires d'interface : DOM, toasts, boîtes de dialogue, synthèse vocale, CSV, comparaison de saisie. */
+(function (g) {
+  'use strict';
+
+  // ───────── DOM ─────────
+  const PROPS = new Set(['value', 'checked', 'selected', 'disabled', 'indeterminate', 'readOnly']);
+
+  function append(node, children) {
+    for (const c of children) {
+      if (c == null || c === false) continue;
+      if (Array.isArray(c)) append(node, c);
+      else node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    }
+  }
+
+  /** el('div', {class:'x', onClick: fn}, 'texte', el('b', null, 'gras')) */
+  function el(tag, attrs, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') node.className = v;
+      else if (k === 'style' && typeof v === 'object') Object.assign(node.style, v);
+      else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2).toLowerCase(), v);
+      else if (PROPS.has(k)) node[k] = v;
+      else node.setAttribute(k, v === true ? '' : v);
+    }
+    append(node, children);
+    return node;
+  }
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+  function icon(name) {
+    const paths = {
+      speaker: 'M11 5 6 9H3v6h3l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12',
+      edit: 'M4 20h4L19 9l-4-4L4 16v4Zm9.5-13.5 4 4',
+      undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+      pause: 'M8 5v14M16 5v14',
+      back: 'M15 5l-7 7 7 7',
+      plus: 'M12 5v14M5 12h14',
+      gear: 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm7.4-2.6a7.6 7.6 0 0 0 0-1.8l2-1.5-2-3.4-2.3.9a7.5 7.5 0 0 0-1.5-.9L15.2 4h-4l-.4 2.6a7.5 7.5 0 0 0-1.5.9l-2.3-.9-2 3.4 2 1.5a7.6 7.6 0 0 0 0 1.8l-2 1.5 2 3.4 2.3-.9c.5.4 1 .7 1.5.9l.4 2.6h4l.4-2.6c.5-.2 1-.5 1.5-.9l2.3.9 2-3.4-2-1.5Z',
+      trash: 'M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+      home: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1v-8Z',
+      layers: 'M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5',
+      list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+      bars: 'M6 20v-8M12 20V5M18 20v-11M3 20h18',
+      mail: 'M4 6h16v12H4zM4.5 7l7.5 6 7.5-6',
+      users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a6 6 0 0 1 3 5.5',
+      handshake: 'M2 11l4-4 4 1.5M22 11l-4-4-5 1.5-4 3.5a1.6 1.6 0 0 0 2.2 2.3L14 12l5 5M6 7v7l5 4.5a1.4 1.4 0 0 0 2-2M10 16.5l1.5 1.3',
+      chart: 'M4 20h16M7 16v-3M12 16V9M17 16v-5M5 10l5-4 4 3 5-5',
+      swap: 'M7 7h13l-4-4M17 17H4l4 4',
+      book: 'M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15ZM5 19.5A1.5 1.5 0 0 0 6.5 21H19',
+      target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-5a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0-4h.01',
+      flame: 'M12 21c4 0 7-2.7 7-6.5 0-3.5-2.5-5.5-4-8-1 2-2 3-3.5 3C11 7 11 5 12 3c-4 2.5-7 6.5-7 11.5C5 18.3 8 21 12 21Z',
+      chevron: 'M9 6l6 6-6 6',
+      x: 'M6 6l12 12M18 6 6 18',
+      check: 'M5 12l5 5 9-10',
+      download: 'M12 4v11m-5-5 5 5 5-5M5 20h14',
+      upload: 'M12 16V5m-5 5 5-5 5 5M5 20h14',
+      search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm9 2-4.3-4.3',
+      sparkle: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6',
+      thumbsup: 'M7 10v10H4V10h3Zm0 0 4-7c1.5 0 2.6 1.3 2.2 2.8L12.6 9H19a2 2 0 0 1 2 2.3l-1.2 6.4A2.6 2.6 0 0 1 17.2 20H7',
+      eyeclosed: 'M3 10c2.5 3 5.5 4.5 9 4.5s6.5-1.5 9-4.5M6.5 13.3 5 16M12 14.5V18M17.5 13.3 19 16',
+      again: 'M4 4v6h6M4.6 10A8 8 0 1 1 6 16.6',
+      meh: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8.5 15.5h7M9 9.5v1.5M15 9.5v1.5',
+      eyeoff: 'M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6a14 14 0 0 1-2.7 3.5M6.5 7.6A14 14 0 0 0 2.5 12c1 2 4.5 6 9.5 6 1.3 0 2.5-.3 3.6-.8M9.9 10a3 3 0 0 0 4.1 4.1'
+    };
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '20'); svg.setAttribute('height', '20');
+    svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.8'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', paths[name] || '');
+    svg.append(p);
+    return svg;
+  }
+
+  // ───────── Toasts ─────────
+  function toast(message, { kind = 'info', ms = 3200 } = {}) {
+    let host = $('#toasts');
+    if (!host) { host = el('div', { id: 'toasts', 'aria-live': 'polite' }); document.body.append(host); }
+    const t = el('div', { class: 'toast ' + kind }, message);
+    host.append(t);
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 250); }, ms);
+  }
+
+  // ───────── Dialogues ─────────
+  /** Ouvre un <dialog> modal. `build(close)` retourne le contenu ; la promesse se résout à la fermeture. */
+  function openDialog(title, build, { wide = false } = {}) {
+    return new Promise((resolve) => {
+      const dlg = el('dialog', { class: 'dlg' + (wide ? ' wide' : '') });
+      let result;
+      const close = (value) => { result = value; dlg.close(); };
+      dlg.append(
+        el('header', { class: 'dlg-head' }, el('h2', null, title),
+          el('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fermer', onClick: () => close(undefined) }, '×')),
+        build(close, dlg)
+      );
+      dlg.addEventListener('close', () => { dlg.remove(); resolve(result); });
+      dlg.addEventListener('click', (e) => { if (e.target === dlg) close(undefined); });
+      document.body.append(dlg);
+      dlg.showModal();
+    });
+  }
+
+  function confirmDialog(title, message, { confirmLabel = 'Confirmer', danger = false } = {}) {
+    return openDialog(title, (close) => el('div', { class: 'dlg-body' },
+      el('p', null, message),
+      el('div', { class: 'dlg-actions' },
+        el('button', { class: 'btn', type: 'button', onClick: () => close(false) }, 'Annuler'),
+        el('button', { class: 'btn ' + (danger ? 'danger' : 'primary'), type: 'button', onClick: () => close(true) }, confirmLabel)))
+    ).then((v) => !!v);
+  }
+
+  // ───────── Synthèse vocale ─────────
+  const TTS = {
+    supported: () => 'speechSynthesis' in window,
+    voiceFor(lang) {
+      if (!this.supported()) return null;
+      const vs = speechSynthesis.getVoices().filter((v) => v.lang);
+      const norm = (l) => l.replace('_', '-').toLowerCase();
+      const exact = vs.filter((v) => norm(v.lang) === norm(lang));
+      const pick = (list) => list.find((v) => v.localService) || list[0];
+      return pick(exact) || pick(vs.filter((v) => norm(v.lang).startsWith(lang.slice(0, 2).toLowerCase())));
+    },
+    speak(text, { lang = 'en-GB', rate = 0.9 } = {}) {
+      if (!this.supported() || !text) return;
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = lang; u.rate = rate;
+      const v = this.voiceFor(lang);
+      if (v) u.voice = v;
+      speechSynthesis.speak(u);
+    }
+  };
+  if (TTS.supported()) speechSynthesis.getVoices(); // déclenche le chargement des voix
+
+  // ───────── Texte ─────────
+  const normalize = (s) => String(s || '').trim().replace(/\s+/g, ' ');
+  const stripTo = (s) => s.replace(/^to\s+/i, '');
+  /** Forme « à comparer » : apostrophes droites, sans « to » initial ni ponctuation finale (… ? ! .). */
+  const answerForm = (s) => stripTo(normalize(s).replace(/[’‘]/g, "'").replace(/[\s.…?!]+$/u, ''));
+  const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+  const fmtDate = (ms) => new Date(ms).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+  const fmtNum = (n, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toLocaleString('fr-FR');
+
+  /** Met en gras (insensible à la casse) le mot travaillé dans la phrase d'exemple. */
+  function highlight(sentence, word) {
+    const frag = document.createDocumentFragment();
+    const w = answerForm(word).replace(/^(a|an|the)\s+/i, '');
+    if (!sentence || !w) { frag.append(sentence || ''); return frag; }
+    // Tolère les terminaisons (-s, -ed, -ing) : « postpone » surligne « postponed ».
+    const stem = w.length > 4 && !/\s/.test(w) ? w.slice(0, Math.max(w.length - 2, 4)) : w;
+    const re = new RegExp('(' + stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\w*)', 'i');
+    const m = sentence.match(re);
+    if (!m) { frag.append(sentence); return frag; }
+    frag.append(sentence.slice(0, m.index), el('mark', null, m[1]), sentence.slice(m.index + m[1].length));
+    return frag;
+  }
+
+  /**
+   * Compare la saisie à la réponse attendue (insensible à la casse, « to » initial facultatif).
+   * Retourne { correct, typed:[{ch,cls}], expected:[{ch,cls}] } — alignement par plus longue sous-suite commune.
+   */
+  function diffAnswer(typedRaw, expectedRaw) {
+    const a = Array.from(answerForm(typedRaw));
+    const b = Array.from(answerForm(expectedRaw));
+    const la = a.map((c) => c.toLowerCase()), lb = b.map((c) => c.toLowerCase());
+    const n = a.length, m = b.length;
+    const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i--)
+      for (let j = m - 1; j >= 0; j--)
+        dp[i][j] = la[i] === lb[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    const typed = [], expected = [];
+    let i = 0, j = 0;
+    while (i < n || j < m) {
+      if (i < n && j < m && la[i] === lb[j]) { typed.push({ ch: a[i++], cls: 'ok' }); expected.push({ ch: b[j++], cls: 'ok' }); }
+      else if (j < m && (i >= n || dp[i][j + 1] >= dp[i + 1][j])) expected.push({ ch: b[j++], cls: 'miss' });
+      else typed.push({ ch: a[i++], cls: 'bad' });
+    }
+    return { correct: n > 0 && la.join('') === lb.join(''), typed, expected };
+  }
+
+  // ───────── CSV / TSV ─────────
+  function detectDelimiter(text) {
+    const first = text.split(/\r?\n/).find((l) => l.trim()) || '';
+    const count = (d) => first.split(d).length - 1;
+    const candidates = [['\t', count('\t')], [';', count(';')], [',', count(',')]].sort((x, y) => y[1] - x[1]);
+    return candidates[0][1] > 0 ? candidates[0][0] : '\t';
+  }
+
+  /** Parse un texte délimité (guillemets RFC 4180 gérés). */
+  function parseDelimited(text, delimiter = detectDelimiter(text)) {
+    const rows = [];
+    let row = [], field = '', inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (inQuotes) {
+        if (c === '"' && text[i + 1] === '"') { field += '"'; i++; }
+        else if (c === '"') inQuotes = false;
+        else field += c;
+      } else if (c === '"' && field === '') inQuotes = true;
+      else if (c === delimiter) { row.push(field); field = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(field); field = '';
+        if (row.some((f) => f.trim() !== '')) rows.push(row);
+        row = [];
+      } else field += c;
+    }
+    row.push(field);
+    if (row.some((f) => f.trim() !== '')) rows.push(row);
+    return rows;
+  }
+
+  const csvCell = (v) => (/[\t\n\r";,]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v));
+
+  function download(filename, text, mime = 'text/plain') {
+    const url = URL.createObjectURL(new Blob([text], { type: mime + ';charset=utf-8' }));
+    const a = el('a', { href: url, download: filename });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  g.U = {
+    el, $, $$, icon, toast, openDialog, confirmDialog, TTS,
+    normalize, stripTo, answerForm, plural, fmtDate, fmtNum, highlight, diffAnswer,
+    detectDelimiter, parseDelimited, csvCell, download
+  };
+})(window);
+
+</script>
+  <script>
+/*
+ * Données de l'application — modèle inspiré d'Anki :
+ *   note   = le contenu (mot anglais, traduction, exemple…)
+ *   card   = une « face à réviser » d'une note : ord 0 = EN → FR, ord 1 = FR → EN (chacune est planifiée séparément)
+ *   revlog = l'historique de chaque réponse (sert aux statistiques et aux limites quotidiennes)
+ * Persistance : localStorage (JSON).
+ * Synchronisation : chaque paquet / note / carte modifié reçoit un `mod` (horodatage) et est noté « à envoyer ».
+ * Les suppressions laissent une « pierre tombale » à envoyer. Voir le module Sync plus bas.
+ */
+(function (g) {
+  'use strict';
+  const S = g.Scheduler;
+  const KEY = 'lexi.v1';
+  const VERSION = 1;
+  const KINDS = ['decks', 'notes', 'cards'];
+  const REVLOG_KEEP_DAYS = 60; // l'historique complet est dans le Sheet ; on n'en garde que 60 jours sur l'appareil
+
+  let data = null;
+  let saveTimer = null;
+  let cache = null;        // index id → objet, reconstruit après chaque modification
+  let lastAnswer = null;   // pour « Annuler »
+  const errorHandlers = [];
+  const changeHandlers = [];
+
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const cardId = (noteId, ord) => noteId + ':' + ord; // identique sur tous les appareils
+
+  const syncDefaults = () => ({
+    url: '', key: '', since: 0, revlogFrom: 0, lastSync: 0,
+    dirty: { decks: {}, notes: {}, cards: {} },
+    tombs: { decks: {}, notes: {}, cards: {} },
+    pendingRevlog: []
+  });
+  function mergeSync(s) {
+    const d = syncDefaults();
+    if (!s || typeof s !== 'object') return d;
+    return {
+      ...d, ...s,
+      dirty: { ...d.dirty, ...(s.dirty || {}) },
+      tombs: { ...d.tombs, ...(s.tombs || {}) },
+      pendingRevlog: Array.isArray(s.pendingRevlog) ? s.pendingRevlog : []
+    };
+  }
+
+  function defaults() {
+    return {
+      version: VERSION,
+      createdAt: Date.now(),
+      nextPos: 1,
+      decks: [],
+      notes: [],
+      cards: [],
+      revlog: [],
+      settings: { accent: 'en-GB', autoplay: true, typeAnswer: false, rate: 0.9, theme: 'auto', noteType: 'reverse' },
+      sync: syncDefaults()
+    };
+  }
+
+  // ───────── Persistance ─────────
+  function save(now = false) {
+    clearTimeout(saveTimer);
+    const write = () => {
+      try { localStorage.setItem(KEY, JSON.stringify(data)); }
+      catch (e) { errorHandlers.forEach((f) => f(e)); }
+    };
+    if (now) write(); else saveTimer = setTimeout(write, 250);
+  }
+  const touch = () => { cache = null; save(); changeHandlers.forEach((f) => f()); };
+
+  // ───────── Suivi des modifications (synchro) ─────────
+  function dirty(kind, obj) {
+    obj.mod = Math.max(Date.now(), (obj.mod || 0) + 1);
+    data.sync.dirty[kind][obj.id] = 1;
+    delete data.sync.tombs[kind][obj.id];
+  }
+  function tomb(kind, id) {
+    delete data.sync.dirty[kind][id];
+    data.sync.tombs[kind][id] = Date.now();
+  }
+
+  function validate(d) {
+    return d && typeof d === 'object' && Array.isArray(d.decks) && Array.isArray(d.notes)
+      && Array.isArray(d.cards) && Array.isArray(d.revlog);
+  }
+
+  function hydrate(parsed, sync) {
+    data = { ...defaults(), ...parsed, settings: { ...defaults().settings, ...(parsed.settings || {}) }, sync };
+    for (const d of data.decks) d.config = { ...S.DEFAULT_CONFIG, ...(d.config || {}) };
+    cache = null;
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (validate(parsed)) {
+          hydrate(parsed, mergeSync(parsed.sync));
+          if (!parsed.sync) { // données d'avant la synchro : tout est à envoyer
+            for (const kind of KINDS) for (const o of data[kind]) dirty(kind, o);
+            data.sync.pendingRevlog = data.revlog.map((r) => r.id);
+          }
+          ensureDefaultDeck();
+          return false;
+        }
+      }
+    } catch (e) { console.warn('Données illisibles, nouvelle base créée.', e); }
+    data = defaults();
+    ensureDefaultDeck();
+    save(true);
+    return true; // première utilisation
+  }
+
+  function index() {
+    if (cache) return cache;
+    cache = {
+      notes: new Map(data.notes.map((n) => [n.id, n])),
+      cards: new Map(data.cards.map((c) => [c.id, c])),
+      decks: new Map(data.decks.map((d) => [d.id, d]))
+    };
+    return cache;
+  }
+
+  // ───────── Paquets ─────────
+  function addDeck(name) {
+    const deck = { id: uid(), name: U.normalize(name) || 'Nouveau pack', createdAt: Date.now(), config: { ...S.DEFAULT_CONFIG } };
+    data.decks.push(deck); dirty('decks', deck); touch();
+    return deck;
+  }
+  function renameDeck(id, name) {
+    const d = index().decks.get(id);
+    if (d && U.normalize(name) && d.name !== U.normalize(name)) { d.name = U.normalize(name); dirty('decks', d); touch(); }
+  }
+  function deleteDeck(id) {
+    tomb('decks', id);
+    for (const n of data.notes) if (n.deckId === id) tomb('notes', n.id);
+    for (const c of data.cards) if (c.deckId === id) tomb('cards', c.id);
+    data.decks = data.decks.filter((d) => d.id !== id);
+    data.notes = data.notes.filter((n) => n.deckId !== id);
+    data.cards = data.cards.filter((c) => c.deckId !== id);
+    data.revlog = data.revlog.filter((r) => r.deckId !== id);
+    lastAnswer = null; touch();
+    ensureDefaultDeck();
+  }
+  function setDeckConfig(id, config) {
+    const d = index().decks.get(id);
+    if (d) { d.config = { ...S.DEFAULT_CONFIG, ...config }; dirty('decks', d); touch(); }
+  }
+
+  // ───────── Notes & cartes ─────────
+  const cleanTags = (tags) => Array.from(new Set((Array.isArray(tags) ? tags : String(tags || '').split(/[\s,;]+/))
+    .map((t) => t.trim().toLowerCase()).filter(Boolean)));
+
+  function newCard(note, ord, now = Date.now()) {
+    return {
+      id: cardId(note.id, ord), noteId: note.id, deckId: note.deckId, ord, type: 'new', due: data.nextPos++, ivl: 0, ease: 0,
+      reps: 0, lapses: 0, left: 0, suspended: false, buriedUntil: 0, leech: false, createdAt: now
+    };
+  }
+
+  /** Crée une note et ses cartes. directions : [0] EN→FR, [1] FR→EN, [0,1] les deux. */
+  function addNote({ deckId, en, fr, phonetic = '', example = '', memo = '', tags = [], directions = [0, 1] }) {
+    const now = Date.now();
+    const note = {
+      id: uid(), deckId, en: U.normalize(en), fr: U.normalize(fr), phonetic: U.normalize(phonetic),
+      example: U.normalize(example), memo: String(memo || '').trim(), tags: cleanTags(tags), dirs: directions.slice(), createdAt: now
+    };
+    data.notes.push(note); dirty('notes', note);
+    for (const ord of directions) { const c = newCard(note, ord, now); data.cards.push(c); dirty('cards', c); }
+    touch();
+    return note;
+  }
+
+  function updateNote(id, patch) {
+    const n = index().notes.get(id);
+    if (!n) return;
+    for (const k of ['en', 'fr', 'phonetic', 'example']) if (k in patch) n[k] = U.normalize(patch[k]);
+    if ('memo' in patch) n.memo = String(patch.memo || '').trim();
+    if ('tags' in patch) n.tags = cleanTags(patch.tags);
+    dirty('notes', n); touch();
+  }
+
+  function deleteNote(id) {
+    tomb('notes', id);
+    for (const c of data.cards) if (c.noteId === id) tomb('cards', c.id);
+    data.notes = data.notes.filter((n) => n.id !== id);
+    data.cards = data.cards.filter((c) => c.noteId !== id);
+    lastAnswer = null; touch();
+  }
+
+  function findDuplicate(en, exceptNoteId) {
+    const key = U.stripTo(U.normalize(en)).toLowerCase();
+    if (!key) return null;
+    return data.notes.find((n) => n.id !== exceptNoteId && U.stripTo(n.en).toLowerCase() === key) || null;
+  }
+
+  /** Ajoute une direction manquante (ex. créer la carte FR→EN d'une note qui n'avait que EN→FR). */
+  function ensureCard(noteId, ord) {
+    const n = index().notes.get(noteId);
+    if (!n || data.cards.some((c) => c.noteId === noteId && c.ord === ord)) return;
+    const c = newCard(n, ord);
+    data.cards.push(c); dirty('cards', c);
+    n.dirs = Array.from(new Set([...(n.dirs || dirsOf(n)), ord])).sort(); dirty('notes', n);
+    touch();
+  }
+
+  function patchCard(id, patch) {
+    const c = index().cards.get(id);
+    if (c) { Object.assign(c, patch); dirty('cards', c); touch(); }
+  }
+
+  /** Remet la carte à zéro (« Oublier » dans Anki) : redevient nouvelle, en fin de pile. */
+  function forgetCard(id) {
+    patchCard(id, {
+      type: 'new', due: data.nextPos++, ivl: 0, ease: 0, reps: 0, lapses: 0, left: 0, leech: false, buriedUntil: 0,
+      stability: null, difficulty: null, lastReviewDay: null // sinon FSRS repart de l'ancienne mémoire
+    });
+  }
+
+  // ───────── Réponses ─────────
+  function cardsOfDeck(deckId) { return data.cards.filter((c) => c.deckId === deckId); }
+
+  function todayLog(deckId, now) {
+    const deck = index().decks.get(deckId);
+    const roll = deck ? deck.config.rolloverHour : S.DEFAULT_CONFIG.rolloverHour;
+    const start = S.dayStartMs(S.dayNumber(now, roll), roll, now);
+    const out = [];
+    for (let i = data.revlog.length - 1; i >= 0; i--) {
+      const r = data.revlog[i];
+      if (r.id < start) break;
+      if (!deckId || r.deckId === deckId) out.push(r);
+    }
+    return out;
+  }
+
+  function todayCounters(deckId, now = Date.now()) {
+    const log = todayLog(deckId, now);
+    return {
+      newDone: log.filter((r) => r.first).length,
+      reviewDone: log.filter((r) => r.kind === 'review').length,
+      studied: log.length,
+      again: log.filter((r) => r.rating === 1).length,
+      timeMs: log.reduce((s, r) => s + (r.timeMs || 0), 0)
+    };
+  }
+
+  /** Planifie la réponse, enregistre l'historique, écarte les « sœurs » et gère les sangsues. */
+  function answer(card, rating, now = Date.now(), timeMs = 0) {
+    const deck = index().decks.get(card.deckId);
+    const cfg = deck.config;
+    const before = JSON.parse(JSON.stringify(card));
+    const res = S.answerCard(card, rating, cfg, now, { timeMs });
+
+    const last = data.revlog[data.revlog.length - 1];
+    if (last && res.revlog.id <= last.id) res.revlog.id = last.id + 1;
+
+    Object.assign(card, res.card);
+    dirty('cards', card);
+    data.revlog.push(res.revlog);
+    data.sync.pendingRevlog.push(res.revlog.id);
+
+    // Écarte les autres cartes de la même note jusqu'à demain (évite de voir EN→FR puis FR→EN d'affilée).
+    const siblings = [];
+    if (cfg.burySiblings) {
+      const tomorrow = S.dayNumber(now, cfg.rolloverHour) + 1;
+      for (const s of data.cards) {
+        if (s.noteId === card.noteId && s.id !== card.id && !s.suspended && (s.buriedUntil || 0) < tomorrow) {
+          siblings.push({ id: s.id, buriedUntil: s.buriedUntil || 0 });
+          s.buriedUntil = tomorrow;
+          dirty('cards', s);
+        }
+      }
+    }
+
+    let leech = false, suspended = false, leechTagAdded = false;
+    if (res.leeched) {
+      leech = true;
+      const note = index().notes.get(card.noteId);
+      if (note && !note.tags.includes('leech')) { note.tags.push('leech'); leechTagAdded = true; dirty('notes', note); }
+      if (cfg.leechAction === 'suspend') { card.suspended = true; suspended = true; }
+    }
+
+    lastAnswer = { before, revlogId: res.revlog.id, siblings, leechTagAdded };
+    touch();
+    return { leech, suspended, card };
+  }
+
+  function canUndo() { return !!lastAnswer; }
+
+  /** Annule la dernière réponse (carte, historique, cartes écartées). */
+  function undo() {
+    if (!lastAnswer) return null;
+    const { before, revlogId, siblings, leechTagAdded } = lastAnswer;
+    const c = index().cards.get(before.id);
+    if (c) {
+      // Retire aussi les champs ajoutés par la réponse (stability, difficulty, lastReviewDay…).
+      for (const k of Object.keys(c)) if (!(k in before)) delete c[k];
+      Object.assign(c, before);
+      dirty('cards', c);
+    }
+    if (leechTagAdded) {
+      const note = index().notes.get(before.noteId);
+      if (note) { note.tags = note.tags.filter((t) => t !== 'leech'); dirty('notes', note); }
+    }
+    data.revlog = data.revlog.filter((r) => r.id !== revlogId);
+    data.sync.pendingRevlog = data.sync.pendingRevlog.filter((id) => id !== revlogId);
+    for (const s of siblings) { const sc = index().cards.get(s.id); if (sc) { sc.buriedUntil = s.buriedUntil; dirty('cards', sc); } }
+    lastAnswer = null; touch();
+    return before;
+  }
+
+  /** Jours d'étude par numéro de jour : { day → nombre de réponses }. */
+  function activityByDay(roll = S.DEFAULT_CONFIG.rolloverHour) {
+    const m = new Map();
+    for (const r of data.revlog) { const d = S.dayNumber(r.id, roll); m.set(d, (m.get(d) || 0) + 1); }
+    return m;
+  }
+
+  /** Série : jours consécutifs avec au moins une révision (aujourd'hui compte s'il est déjà commencé). */
+  function streak(now = Date.now()) {
+    const days = activityByDay();
+    let d = S.dayNumber(now, S.DEFAULT_CONFIG.rolloverHour);
+    if (!days.has(d)) d--;
+    let n = 0;
+    while (days.has(d)) { n++; d--; }
+    return n;
+  }
+
+  // ───────── Réglages / import-export ─────────
+  function updateSettings(patch) { Object.assign(data.settings, patch); save(); }
+
+  /** Sauvegarde JSON, sans l'adresse ni la clé de synchronisation. */
+  function exportJSON() { const { sync, ...rest } = data; return JSON.stringify({ ...rest, exportedAt: Date.now() }, null, 1); }
+
+  /** Restaure une sauvegarde : elle remplace tout et sera envoyée au Sheet à la prochaine synchro. */
+  function importJSON(text) {
+    const parsed = JSON.parse(text);
+    if (!validate(parsed)) throw new Error('Ce fichier n\'est pas une sauvegarde Imp valide.');
+    const keep = data.sync;
+    hydrate(parsed, { ...syncDefaults(), url: keep.url, key: keep.key, since: keep.since, revlogFrom: keep.revlogFrom });
+    ensureDefaultDeck();
+    for (const kind of KINDS) for (const o of data[kind]) dirty(kind, o);
+    data.sync.pendingRevlog = data.revlog.map((r) => r.id);
+    lastAnswer = null; touch(); save(true);
+  }
+
+  /** Efface cet appareil. Avec la synchro, tout revient depuis le Sheet au prochain passage. */
+  function reset() {
+    const keep = data.sync;
+    data = defaults();
+    data.sync.url = keep.url; data.sync.key = keep.key;
+    ensureDefaultDeck(); lastAnswer = null; touch(); save(true);
+  }
+
+  /** Comme Anki : il existe toujours au moins un paquet, « Par défaut ». */
+  function ensureDefaultDeck() {
+    if (!data.decks.length) {
+      const deck = { id: uid(), name: 'Par défaut', createdAt: Date.now(), config: { ...S.DEFAULT_CONFIG }, isDefault: true };
+      data.decks.push(deck); dirty('decks', deck);
+      touch();
+    }
+    return data.decks[0];
+  }
+
+  // ───────── Synchronisation : sérialisation ⇄ lignes du Sheet ─────────
+  const toNum = (v, d = 0) => (v === '' || v == null || isNaN(Number(v)) ? d : Number(v));
+  const toNumOrNull = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
+  const toBool = (v) => v === true || v === 1 || /^(true|vrai|1|x|oui|yes)$/i.test(String(v == null ? '' : v).trim());
+  const toStr = (v) => (v == null ? '' : String(v));
+  const blank = (v) => (v == null ? '' : v);
+  const parseJSON = (s) => { try { return JSON.parse(s); } catch (e) { return {}; } };
+  const dirsOf = (n) => (Array.isArray(n.dirs) && n.dirs.length ? n.dirs
+    : Array.from(new Set(data.cards.filter((c) => c.noteId === n.id).map((c) => c.ord))).sort());
+  const parseDirs = (v) => { const m = String(v == null ? '' : v).match(/[01]/g); return m ? Array.from(new Set(m.map(Number))).sort() : null; };
+
+  const toRow = {
+    decks: (d) => ({ id: d.id, name: d.name, config: JSON.stringify(d.config), mod: d.mod || 0, del: '' }),
+    notes: (n) => ({
+      en: n.en, fr: n.fr, example: n.example || '', phonetic: n.phonetic || '', tags: (n.tags || []).join(' '),
+      id: n.id, deckId: n.deckId, dirs: dirsOf(n).join(' '), createdAt: n.createdAt || 0, mod: n.mod || 0, del: ''
+    }),
+    cards: (c) => ({
+      id: c.id, noteId: c.noteId, deckId: c.deckId, ord: c.ord, type: c.type, due: c.due, ivl: c.ivl, ease: c.ease,
+      reps: c.reps, lapses: c.lapses, left: c.left, suspended: !!c.suspended, buriedUntil: c.buriedUntil || 0, leech: !!c.leech,
+      stability: blank(c.stability), difficulty: blank(c.difficulty), lastReviewDay: blank(c.lastReviewDay),
+      createdAt: c.createdAt || 0, mod: c.mod || 0, del: ''
+    })
+  };
+  const fromRow = {
+    decks: (r) => ({ id: toStr(r.id), name: U.normalize(r.name) || 'Pack', config: parseJSON(r.config), mod: toNum(r.mod), del: toBool(r.del) }),
+    notes: (r) => ({
+      id: toStr(r.id), deckId: toStr(r.deckId), en: U.normalize(r.en), fr: U.normalize(r.fr), example: U.normalize(r.example),
+      phonetic: U.normalize(r.phonetic), tags: cleanTags(toStr(r.tags)), dirs: parseDirs(r.dirs),
+      createdAt: toNum(r.createdAt), mod: toNum(r.mod), del: toBool(r.del)
+    }),
+    cards: (r) => ({
+      id: toStr(r.id), noteId: toStr(r.noteId), deckId: toStr(r.deckId), ord: toNum(r.ord), type: toStr(r.type) || 'new',
+      due: toNum(r.due), ivl: toNum(r.ivl), ease: toNum(r.ease), reps: toNum(r.reps), lapses: toNum(r.lapses), left: toNum(r.left),
+      suspended: toBool(r.suspended), buriedUntil: toNum(r.buriedUntil), leech: toBool(r.leech),
+      stability: toNumOrNull(r.stability), difficulty: toNumOrNull(r.difficulty), lastReviewDay: toNumOrNull(r.lastReviewDay),
+      createdAt: toNum(r.createdAt), mod: toNum(r.mod), del: toBool(r.del)
+    })
+  };
+  const revlogToRow = (r) => ({
+    id: r.id, date: new Date(r.id).toISOString().replace('T', ' ').slice(0, 16), cardId: r.cardId, deckId: r.deckId, rating: r.rating,
+    kind: r.kind, first: !!r.first, ivl: r.ivl, lastIvl: r.lastIvl, ease: r.ease, timeMs: r.timeMs || 0
+  });
+  const revlogFromRow = (r) => ({
+    id: toNum(r.id), cardId: toStr(r.cardId), deckId: toStr(r.deckId), rating: toNum(r.rating), kind: toStr(r.kind),
+    first: toBool(r.first), ivl: toNum(r.ivl), lastIvl: toNum(r.lastIvl), ease: toNum(r.ease), timeMs: toNum(r.timeMs)
+  });
+
+  const hasPending = () => KINDS.some((k) => Object.keys(data.sync.dirty[k]).length || Object.keys(data.sync.tombs[k]).length)
+    || data.sync.pendingRevlog.length > 0;
+  const emptyPush = () => ({ decks: [], notes: [], cards: [], revlog: [] });
+
+  /** Prépare un envoi (au plus `limit` éléments, plus l'historique en attente). */
+  function buildPush(limit = 1500) {
+    const p = emptyPush();
+    const idx = index();
+    let n = 0;
+    for (const kind of KINDS) {
+      const map = idx[kind];
+      for (const id of Object.keys(data.sync.dirty[kind])) {
+        if (n >= limit) break;
+        const o = map.get(id);
+        if (!o) { delete data.sync.dirty[kind][id]; continue; }
+        p[kind].push(toRow[kind](o)); n++;
+      }
+      for (const [id, mod] of Object.entries(data.sync.tombs[kind])) {
+        if (n >= limit) break;
+        p[kind].push({ id, mod, del: 1 }); n++;
+      }
+    }
+    const pending = new Set(data.sync.pendingRevlog.slice(0, 3000));
+    p.revlog = data.revlog.filter((r) => pending.has(r.id)).map(revlogToRow);
+    // entrées en attente qui n'existent plus localement : on les oublie
+    const present = new Set(p.revlog.map((r) => r.id));
+    data.sync.pendingRevlog = data.sync.pendingRevlog.filter((id) => !pending.has(id) || present.has(id));
+    return p;
+  }
+
+  /** Après un envoi réussi : ce qui n'a pas changé entre-temps n'est plus « à envoyer ». */
+  function markSent(p) {
+    const idx = index();
+    for (const kind of KINDS) {
+      for (const r of p[kind]) {
+        if (r.del) { if (data.sync.tombs[kind][r.id] === r.mod) delete data.sync.tombs[kind][r.id]; continue; }
+        const o = idx[kind].get(r.id);
+        if (!o || o.mod === r.mod) delete data.sync.dirty[kind][r.id];
+      }
+    }
+    const sent = new Set(p.revlog.map((r) => r.id));
+    data.sync.pendingRevlog = data.sync.pendingRevlog.filter((id) => !sent.has(id));
+  }
+
+  /**
+   * Applique ce que renvoie le Sheet. Règle : pour chaque élément, la version la plus récente (mod) gagne.
+   * Retourne true si quelque chose a changé sur l'appareil.
+   */
+  function applyRemote(res, { first = false } = {}) {
+    let changed = false;
+    const idx = index();
+    const removed = { decks: new Set(), notes: new Set(), cards: new Set() };
+
+    // Nouvel appareil : on jette le paquet « Par défaut » vide créé au démarrage si le Sheet a déjà des paquets.
+    if (first && (res.decks || []).some((r) => !toBool(r.del))) {
+      for (const d of data.decks) {
+        if (d.isDefault && !data.notes.some((n) => n.deckId === d.id) && !(res.decks || []).some((r) => toStr(r.id) === d.id)) {
+          removed.decks.add(d.id); delete data.sync.dirty.decks[d.id]; changed = true;
+        }
+      }
+    }
+
+    for (const kind of KINDS) {
+      for (const row of res[kind] || []) {
+        const rec = fromRow[kind](row);
+        if (!rec.id) continue;
+        if (kind === 'notes' && !rec.del && !rec.en) continue; // ligne vide du Sheet
+        const local = idx[kind].get(rec.id);
+        if (local && (local.mod || 0) >= rec.mod) continue;
+        const t = data.sync.tombs[kind][rec.id];
+        if (t && t >= rec.mod) continue;
+        changed = true;
+        delete data.sync.dirty[kind][rec.id];
+        if (rec.del) {
+          removed[kind].add(rec.id);
+          if (kind === 'notes') for (const c of data.cards) if (c.noteId === rec.id) removed.cards.add(c.id);
+          if (kind === 'decks') {
+            for (const n of data.notes) if (n.deckId === rec.id) removed.notes.add(n.id);
+            for (const c of data.cards) if (c.deckId === rec.id) removed.cards.add(c.id);
+          }
+          continue;
+        }
+        delete rec.del;
+        if (kind === 'decks') rec.config = { ...S.DEFAULT_CONFIG, ...(local ? local.config : {}), ...rec.config };
+        if (kind === 'notes' && !rec.dirs) delete rec.dirs;
+        if (local) { Object.assign(local, rec); if (kind === 'decks') delete local.isDefault; }
+        else { data[kind].push(rec); idx[kind].set(rec.id, rec); }
+      }
+    }
+    if (removed.decks.size) data.decks = data.decks.filter((d) => !removed.decks.has(d.id));
+    if (removed.notes.size) data.notes = data.notes.filter((n) => !removed.notes.has(n.id));
+    if (removed.cards.size) data.cards = data.cards.filter((c) => !removed.cards.has(c.id));
+    cache = null;
+
+    if (changed) {
+      // Cohérence : paquet inconnu → premier paquet ; cartes orphelines → supprimées ; notes sans carte → cartes créées.
+      if (!data.decks.length) ensureDefaultDeck();
+      const deckIds = new Set(data.decks.map((d) => d.id));
+      const fallback = data.decks[0].id;
+      for (const n of data.notes) if (!deckIds.has(n.deckId)) { n.deckId = fallback; dirty('notes', n); }
+      const noteById = new Map(data.notes.map((n) => [n.id, n]));
+      data.cards = data.cards.filter((c) => noteById.has(c.noteId));
+      for (const c of data.cards) { const n = noteById.get(c.noteId); if (c.deckId !== n.deckId) { c.deckId = n.deckId; dirty('cards', c); } }
+      const withCards = new Set(data.cards.map((c) => c.noteId));
+      const defDirs = data.settings.noteType === 'basic' ? [0] : [0, 1];
+      for (const n of data.notes) {
+        if (withCards.has(n.id)) continue;
+        for (const ord of n.dirs || defDirs) { const c = newCard(n, ord); data.cards.push(c); dirty('cards', c); }
+        if (!n.dirs) { n.dirs = defDirs.slice(); dirty('notes', n); }
+      }
+      const maxNew = Math.max(0, ...data.cards.filter((c) => c.type === 'new').map((c) => c.due));
+      data.nextPos = Math.max(data.nextPos, maxNew + 1);
+      cache = null;
+    }
+
+    // Historique : ajout seulement (jamais modifié)
+    if (res.revlog && res.revlog.length) {
+      const have = new Set(data.revlog.map((r) => r.id));
+      let added = false;
+      for (const row of res.revlog) {
+        const r = revlogFromRow(row);
+        if (!r.id || have.has(r.id)) continue;
+        data.revlog.push(r); have.add(r.id); added = true;
+      }
+      if (added) { data.revlog.sort((a, b) => a.id - b.id); changed = true; }
+    }
+    return changed;
+  }
+
+  /** Ne garde sur l'appareil que les 60 derniers jours d'historique déjà envoyé. */
+  function trimRevlog(now = Date.now()) {
+    const limit = now - REVLOG_KEEP_DAYS * 86400000;
+    const pending = new Set(data.sync.pendingRevlog);
+    data.revlog = data.revlog.filter((r) => r.id >= limit || pending.has(r.id));
+  }
+
+  g.Store = {
+    load, save, uid,
+    get data() { return data; },
+    settings: () => data.settings, updateSettings,
+    decks: () => data.decks, deck: (id) => index().decks.get(id),
+    addDeck, renameDeck, deleteDeck, setDeckConfig,
+    note: (id) => index().notes.get(id), card: (id) => index().cards.get(id),
+    notes: () => data.notes, cards: () => data.cards,
+    cardsOfNote: (noteId) => data.cards.filter((c) => c.noteId === noteId).sort((a, b) => a.ord - b.ord),
+    addNote, updateNote, deleteNote, findDuplicate, ensureCard, patchCard, forgetCard,
+    cardsOfDeck, todayLog, todayCounters, activityByDay, streak, answer, canUndo, undo,
+    exportJSON, importJSON, reset, ensureDefaultDeck,
+    sync: () => data.sync, hasPending, emptyPush, buildPush, markSent, applyRemote, trimRevlog,
+    onError: (fn) => errorHandlers.push(fn),
+    onChange: (fn) => changeHandlers.push(fn)
+  };
+  g.addEventListener('beforeunload', () => save(true));
+  g.addEventListener('pagehide', () => save(true));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(true); });
+})(window);
+
+/*
+ * Synchronisation avec un Google Sheet via un script Apps Script (voir apps-script/Code.gs).
+ * Un seul appel « sync » : envoie ce qui a changé ici, reçoit ce qui a changé ailleurs.
+ * Requête en text/plain : pas de pré-vérification CORS, ce qu'Apps Script ne sait pas gérer.
+ */
+(function (g) {
+  'use strict';
+  const listeners = [];
+  const Sync = {
+    state: 'off', error: '',
+    onState(fn) { listeners.push(fn); return () => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); }; }
+  };
+  let running = false, again = false, timer = null;
+  const cfg = () => Store.sync();
+
+  Sync.configured = () => !!(cfg().url && cfg().key);
+  function set(state, error = '') { Sync.state = state; Sync.error = error; listeners.forEach((f) => f(state, error)); }
+  Sync.refreshState = () => set(!Sync.configured() ? 'off' : Store.hasPending() ? 'pending' : Sync.state === 'error' ? 'error' : 'ok', Sync.error);
+
+  async function call(payload) {
+    let res;
+    try { res = await fetch(cfg().url, { method: 'POST', body: JSON.stringify(payload), redirect: 'follow' }); }
+    catch (e) { throw new Error(navigator.onLine ? 'Script injoignable (adresse correcte ? déployé pour « Tout le monde » ?)' : 'Hors ligne'); }
+    if (!res.ok) throw new Error('Erreur ' + res.status + ' du script');
+    let json;
+    try { json = await res.json(); } catch (e) { throw new Error('Réponse illisible : vérifiez l\'adresse (elle finit par /exec).'); }
+    if (!json.ok) throw new Error(json.error || 'Erreur du script');
+    return json;
+  }
+
+  Sync.run = async function () {
+    clearTimeout(timer);
+    if (!Sync.configured()) { set('off'); return false; }
+    if (!navigator.onLine) { set('error', 'Hors ligne'); return false; }
+    if (running) { again = true; return false; }
+    running = true; set('syncing');
+    let changed = false;
+    try {
+      let first = cfg().since === 0 && cfg().revlogFrom === 0;
+      for (let round = 0; round < 60; round++) {
+        const push = first ? Store.emptyPush() : Store.buildPush();
+        const res = await call({ action: 'sync', key: cfg().key, since: cfg().since, revlogFrom: cfg().revlogFrom, push });
+        Store.markSent(push);
+        if (Store.applyRemote(res, { first })) changed = true;
+        cfg().since = Math.max(1, res.now - 5000); // léger chevauchement : réappliquer est sans effet
+        cfg().revlogFrom = res.revlogNext;
+        first = false;
+        Store.save();
+        if (!Store.hasPending() && !res.revlogMore) break;
+      }
+      cfg().lastSync = Date.now();
+      Store.trimRevlog();
+      Store.save(true);
+      set(Store.hasPending() ? 'pending' : 'ok');
+    } catch (e) {
+      set('error', e.message);
+    } finally {
+      running = false;
+      if (again) { again = false; setTimeout(Sync.run, 500); }
+    }
+    if (changed) listeners.forEach((f) => f('changed'));
+    return changed;
+  };
+
+  /** Synchro différée après une modification (regroupe les réponses d'une séance). */
+  Sync.schedule = function (delay = 20000) {
+    if (!Sync.configured()) return;
+    if (Sync.state !== 'syncing') set('pending');
+    clearTimeout(timer);
+    timer = setTimeout(Sync.run, delay);
+  };
+
+  Store.onChange(() => Sync.schedule());
+  g.addEventListener('online', () => Sync.run());
+  document.addEventListener('visibilitychange', () => {
+    if (!Sync.configured()) return;
+    if (document.visibilityState === 'hidden' && Store.hasPending()) Sync.run();
+    if (document.visibilityState === 'visible' && Date.now() - cfg().lastSync > 60000) Sync.run();
+  });
+  g.Sync = Sync;
+})(window);
+
+</script>
+  <script>
+/* Paquets (liste à la Anki), aperçu d'un paquet, fenêtre « Options ». */
+(function (g) {
+  'use strict';
+  const { el, openDialog, confirmDialog, toast, icon } = U;
+  const S = Scheduler;
+  g.Views = g.Views || {};
+
+  /** Compteurs du jour d'un paquet : { new, learning, review }. */
+  Views.deckCounts = function (deck, now = Date.now()) {
+    return S.buildStudyQueue(Store.cardsOfDeck(deck.id), deck.config, now, Store.todayCounters(deck.id, now)).counts;
+  };
+
+  const num = (n, cls) => el('span', { class: cls + (n === 0 ? ' zero' : '') }, String(n));
+
+  function todayLine() {
+    const t = Store.todayCounters(null);
+    if (!t.studied) return 'Aucune carte étudiée aujourd\'hui.';
+    const min = Math.max(1, Math.round(t.timeMs / 60000));
+    return `${U.plural(t.studied, 'carte étudiée', 'cartes étudiées')} en ${min} min aujourd'hui.`;
+  }
+
+  // ───────── Liste des paquets ─────────
+  Views.decks = function (root) {
+    const decks = Store.decks();
+    const table = el('table', { class: 'decks' },
+      el('thead', null, el('tr', null,
+        el('th', null, 'Pack'), el('th', null, 'Nouvelles'), el('th', null, 'Apprentissage'), el('th', null, 'À réviser'), el('th', null, ''))),
+      el('tbody', null, decks.map((d) => {
+        const c = Views.deckCounts(d);
+        return el('tr', null,
+          el('td', null, el('a', { class: 'deck', href: '#/overview/' + d.id }, d.name)),
+          el('td', null, num(c.new, 'n-new')), el('td', null, num(c.learning, 'n-learn')), el('td', null, num(c.review, 'n-due')),
+          el('td', { class: 'gear' }, el('button', {
+            class: 'icon-btn', type: 'button', title: 'Options', 'aria-label': 'Options de ' + d.name,
+            onClick: () => Views.deckOptions(d.id).then(() => Router.refresh())
+          }, icon('gear'))));
+      })));
+
+    root.append(table,
+      el('p', { class: 'today-line' }, todayLine()),
+      el('div', { class: 'actions' },
+        el('button', { class: 'btn', type: 'button', onClick: newDeck }, 'Créer un pack'),
+        el('button', { class: 'btn', type: 'button', onClick: () => Views.importDialog().then(() => Router.refresh()) }, 'Importer un fichier')));
+  };
+
+  async function newDeck() {
+    const name = await openDialog('Créer un pack', (close) => {
+      const input = el('input', { type: 'text', class: 'input' });
+      setTimeout(() => input.focus(), 30);
+      return el('form', { class: 'dlg-body', onSubmit: (e) => { e.preventDefault(); close(input.value); } },
+        el('label', { class: 'field' }, el('span', null, 'Nom du nouveau pack'), input),
+        el('div', { class: 'dlg-actions' },
+          el('button', { class: 'btn', type: 'button', onClick: () => close(undefined) }, 'Annuler'),
+          el('button', { class: 'btn primary', type: 'submit' }, 'OK')));
+    });
+    if (name && name.trim()) { Store.addDeck(name); Router.refresh(); }
+  }
+
+  // ───────── Aperçu d'un paquet (avant d'étudier) ─────────
+  Views.overview = function (root, params) {
+    const deck = Store.deck(params[0]);
+    if (!deck) { location.hash = '#/decks'; return; }
+    const c = Views.deckCounts(deck);
+    const total = c.new + c.learning + c.review;
+    const kv = (label, n, cls) => [el('div', null, label), el('div', null, num(n, cls))];
+    const start = el('a', { class: 'btn primary show-answer', href: '#/study/' + deck.id }, 'Étudier maintenant');
+
+    root.append(el('div', { class: 'center', style: { maxWidth: '360px', margin: '0 auto' } },
+      el('h1', { style: { marginBottom: '18px' } }, deck.name),
+      el('div', { class: 'kv', style: { textAlign: 'left' } },
+        kv('Nouvelles', c.new, 'n-new'), kv('Apprentissage', c.learning, 'n-learn'), kv('À réviser', c.review, 'n-due')),
+      el('div', { class: 'actions' },
+        total ? start : el('p', { class: 'muted' }, 'Félicitations ! Vous avez terminé ce pack pour le moment.')),
+      el('div', { class: 'actions' },
+        el('button', { class: 'btn small ghost', type: 'button', onClick: () => Views.deckOptions(deck.id).then(() => Router.refresh()) }, 'Options'))));
+
+    const onKey = (e) => { if (total && (e.key === ' ' || e.key === 'Enter') && !document.querySelector('dialog[open]')) { e.preventDefault(); location.hash = '#/study/' + deck.id; } };
+    document.addEventListener('keydown', onKey);
+    setTimeout(() => total && start.focus(), 0);
+    return () => document.removeEventListener('keydown', onKey);
+  };
+
+  // ───────── Options du paquet ─────────
+  const GROUPS = [
+    { title: 'Limites quotidiennes', items: [
+      { k: 'newPerDay', label: 'Nouvelles cartes par jour', kind: 'int', min: 0, max: 9999 },
+      { k: 'reviewsPerDay', label: 'Révisions maximum par jour', kind: 'int', min: 0, max: 9999 }] },
+    { title: 'Étapes', items: [
+      { k: 'learnSteps', label: 'Étapes d\'apprentissage (minutes)', kind: 'steps' },
+      { k: 'relearnSteps', label: 'Étapes de réapprentissage (minutes)', kind: 'steps' }] },
+    { title: 'Algorithme', items: [
+      { k: 'algorithm', label: 'Planificateur', kind: 'select', options: [['fsrs', 'FSRS'], ['sm2', 'SM-2']] },
+      { k: 'desiredRetention', label: 'Rétention souhaitée (%)', kind: 'pct', min: 70, max: 99, help: 'FSRS uniquement.' },
+      { k: 'maximumReviewInterval', label: 'Intervalle maximal (jours)', kind: 'int', min: 1, max: 36500 }] },
+    { title: 'SM-2', items: [
+      { k: 'graduatingIntervalGood', label: 'Intervalle de passage (jours)', kind: 'int', min: 1, max: 365 },
+      { k: 'graduatingIntervalEasy', label: 'Intervalle « Facile » (jours)', kind: 'int', min: 1, max: 365 },
+      { k: 'initialEase', label: 'Facilité initiale (%)', kind: 'pct', min: 130, max: 500 },
+      { k: 'easyMultiplier', label: 'Bonus « Facile » (%)', kind: 'pct', min: 100, max: 500 },
+      { k: 'hardMultiplier', label: 'Intervalle « Difficile » (%)', kind: 'pct', min: 50, max: 200 },
+      { k: 'intervalMultiplier', label: 'Modificateur d\'intervalle (%)', kind: 'pct', min: 10, max: 500 },
+      { k: 'lapseMultiplier', label: 'Nouvel intervalle après oubli (%)', kind: 'pct', min: 0, max: 100 }] },
+    { title: 'Avancé', items: [
+      { k: 'leechThreshold', label: 'Seuil des sangsues (oublis)', kind: 'int', min: 0, max: 99 },
+      { k: 'leechAction', label: 'Action sur une sangsue', kind: 'select', options: [['tag', 'Étiqueter seulement'], ['suspend', 'Suspendre la carte']] },
+      { k: 'burySiblings', label: 'Enterrer les cartes sœurs', kind: 'bool' },
+      { k: 'rolloverHour', label: 'Début du jour suivant (heure)', kind: 'int', min: 0, max: 23 }] }
+  ];
+
+  const toInput = {
+    int: (v) => String(v), pct: (v) => String(Math.round(v * 100)),
+    steps: (v) => v.join(' '), select: (v) => v, bool: (v) => !!v
+  };
+
+  function readField(item, input) {
+    if (item.kind === 'bool') return { ok: true, value: input.checked };
+    if (item.kind === 'select') return { ok: true, value: input.value };
+    const raw = input.value;
+    if (item.kind === 'steps') {
+      const parts = String(raw).split(/[\s,;]+/).filter(Boolean).map(Number);
+      if (parts.some((n) => !isFinite(n) || n <= 0)) return { ok: false, msg: 'Nombres positifs séparés par des espaces.' };
+      return { ok: true, value: parts };
+    }
+    const n = Number(String(raw).replace(',', '.'));
+    if (!isFinite(n) || raw === '') return { ok: false, msg: 'Nombre requis.' };
+    if (n < item.min || n > item.max) return { ok: false, msg: `Entre ${item.min} et ${item.max}.` };
+    return { ok: true, value: item.kind === 'pct' ? n / 100 : Math.round(n) };
+  }
+
+  Views.deckOptions = function (deckId) {
+    const deck = Store.deck(deckId);
+    if (!deck) return Promise.resolve();
+    return openDialog('Options', (close) => {
+      const inputs = new Map();
+      const body = el('div', { class: 'opts' });
+      const rename = el('input', { type: 'text', class: 'input', value: deck.name });
+
+      for (const group of GROUPS) {
+        const sec = el('fieldset', { class: 'opt-group' }, el('legend', null, group.title));
+        for (const item of group.items) {
+          const v = toInput[item.kind](deck.config[item.k]);
+          let input;
+          if (item.kind === 'bool') input = el('input', { type: 'checkbox', checked: v });
+          else if (item.kind === 'select') input = el('select', { class: 'input' }, item.options.map(([val, label]) => el('option', { value: val, selected: val === v }, label)));
+          else input = el('input', { type: 'text', inputmode: item.kind === 'steps' ? 'text' : 'decimal', class: 'input narrow', value: v });
+          const err = el('small', { class: 'err' });
+          inputs.set(item.k, { item, input, err });
+          sec.append(el('label', { class: 'opt' + (item.kind === 'bool' ? ' check' : '') },
+            el('span', { class: 'opt-label' }, item.label, item.help ? el('small', { class: 'muted' }, item.help) : null),
+            input, err));
+        }
+        body.append(sec);
+      }
+
+      const save = (e) => {
+        e.preventDefault();
+        const cfg = { ...deck.config };
+        let ok = true;
+        for (const { item, input, err } of inputs.values()) {
+          const r = readField(item, input);
+          err.textContent = r.ok ? '' : r.msg;
+          input.classList.toggle('invalid', !r.ok);
+          if (r.ok) cfg[item.k] = r.value; else ok = false;
+        }
+        if (!ok) return;
+        if (rename.value.trim()) Store.renameDeck(deckId, rename.value);
+        Store.setDeckConfig(deckId, cfg);
+        close(true);
+      };
+
+      const reset = () => {
+        for (const { item, input } of inputs.values()) {
+          const v = toInput[item.kind](S.DEFAULT_CONFIG[item.k]);
+          if (item.kind === 'bool') input.checked = v; else input.value = v;
+        }
+      };
+
+      return el('form', { class: 'dlg-body', onSubmit: save },
+        el('label', { class: 'field' }, el('span', null, 'Nom du pack'), rename),
+        body,
+        el('div', { class: 'dlg-actions spread' },
+          el('div', { class: 'left' },
+            el('button', { class: 'btn danger-ghost', type: 'button', onClick: async () => {
+              if (await confirmDialog('Supprimer ce pack ?', `« ${deck.name} » et ses ${Store.cardsOfDeck(deckId).length} cartes seront supprimés définitivement.`, { confirmLabel: 'Supprimer', danger: true })) {
+                Store.deleteDeck(deckId); toast('Pack supprimé'); close(true);
+                if (location.hash.includes(deckId)) location.hash = '#/decks';
+              }
+            } }, 'Supprimer'),
+            el('button', { class: 'btn ghost', type: 'button', onClick: reset }, 'Par défaut')),
+          el('div', { class: 'right' },
+            el('button', { class: 'btn', type: 'button', onClick: () => close(undefined) }, 'Annuler'),
+            el('button', { class: 'btn primary', type: 'submit' }, 'Enregistrer'))));
+    }, { wide: true });
+  };
+})(window);
+
+</script>
+  <script>
+/* Étude : recto → « Afficher la réponse » → verso + 4 boutons, comme Anki. */
+(function (g) {
+  'use strict';
+  const { el, icon, toast, TTS, openDialog, confirmDialog } = U;
+  const S = Scheduler;
+  g.Views = g.Views || {};
+
+  const RATINGS = [
+    { rating: 1, name: 'À revoir', cls: 'again' },
+    { rating: 2, name: 'Difficile', cls: 'hard' },
+    { rating: 3, name: 'Correct', cls: 'good' },
+    { rating: 4, name: 'Facile', cls: 'easy' }
+  ];
+
+  Views.study = function (root, params) {
+    const deck = Store.deck(params[0]);
+    if (!deck) { location.hash = '#/decks'; return; }
+    document.body.classList.add('studying');
+
+    const cfg = () => Store.deck(deck.id).config;
+    const settings = () => Store.settings();
+    const st = { card: null, note: null, kind: null, counts: { new: 0, learning: 0, review: 0 }, previews: [], revealed: false, shownAt: 0, typed: '', nextLearningAt: null };
+    let wakeTimer = null;
+    const view = el('section', { class: 'study' });
+    root.append(view);
+
+    // Recto = anglais (carte 1), la carte inversée part du verso (carte 2).
+    const front = () => (st.card.ord === 0 ? st.note.en : st.note.fr);
+    const back = () => (st.card.ord === 0 ? st.note.fr : st.note.en);
+    const typeMode = () => !!st.card && st.card.ord === 1 && settings().typeAnswer;
+    const speak = () => st.note && TTS.speak(st.note.en, { lang: settings().accent, rate: settings().rate });
+    const leave = () => { location.hash = '#/overview/' + deck.id; };
+
+    function next(forceCardId) {
+      clearTimeout(wakeTimer);
+      const now = Date.now();
+      const q = S.buildStudyQueue(Store.cardsOfDeck(deck.id), cfg(), now, Store.todayCounters(deck.id, now));
+      let card = q.next;
+      if (forceCardId) { const f = Store.card(forceCardId); if (f && !f.suspended) card = f; }
+      Object.assign(st, {
+        card, note: card ? Store.note(card.noteId) : null, counts: q.counts, nextLearningAt: q.nextLearningAt,
+        kind: card ? (card.type === 'new' ? 'new' : card.type === 'review' ? 'review' : 'learning') : null,
+        revealed: false, typed: '', shownAt: now, previews: card ? S.previewAnswers(card, cfg(), now) : []
+      });
+      render();
+      if (card && card.ord === 0 && settings().autoplay) speak();
+      if (!card && q.nextLearningAt) {
+        const wait = q.nextLearningAt - cfg().learnAheadSecs * 1000 - now;
+        wakeTimer = setTimeout(() => next(), Math.min(Math.max(wait, 1000), 3600e3));
+      }
+    }
+
+    function reveal() {
+      if (!st.card || st.revealed) return;
+      const input = U.$('#type-input', view);
+      if (input) st.typed = input.value;
+      st.revealed = true; st.animateFlip = true;
+      render();
+      if (st.card.ord === 1 && settings().autoplay) speak();
+    }
+
+    function answer(rating) {
+      if (!st.card || !st.revealed) return;
+      const res = Store.answer(st.card, rating, Date.now(), Math.min(Date.now() - st.shownAt, 60000));
+      if (res.leech) toast(res.suspended ? 'Sangsue : carte suspendue.' : 'Sangsue : cette carte est souvent oubliée.', { kind: 'warn' });
+      next();
+    }
+
+    function undo() {
+      const before = Store.undo();
+      if (!before) { toast('Rien à annuler'); return; }
+      toast('Annulé');
+      next(before.id);
+    }
+    async function edit() {
+      if (!st.card) return;
+      const id = st.card.id;
+      await Views.editNote(st.card.noteId);
+      if (Store.card(id)) { st.note = Store.note(st.card.noteId); render(); } else next();
+    }
+    function suspend() { if (!st.card) return; Store.patchCard(st.card.id, { suspended: true }); toast('Carte suspendue'); next(); }
+    function bury() { if (!st.card) return; Store.patchCard(st.card.id, { buriedUntil: S.dayNumber(Date.now(), cfg().rolloverHour) + 1 }); toast('Carte enterrée jusqu\'à demain'); next(); }
+    async function deleteNote() {
+      if (!st.card) return;
+      if (await confirmDialog('Supprimer la note ?', `« ${st.note.en} » et ses cartes seront supprimées.`, { confirmLabel: 'Supprimer', danger: true })) {
+        Store.deleteNote(st.card.noteId); next();
+      }
+    }
+
+    function more() {
+      openDialog('Plus', (close) => {
+        const item = (label, key, fn, disabled) => el('button', { class: 'btn', type: 'button', disabled, style: { justifyContent: 'space-between' }, onClick: () => { close(); fn(); } }, label, el('kbd', null, key));
+        return el('div', { class: 'dlg-body' },
+          item('Annuler la dernière réponse', '⌘Z', undo, !Store.canUndo()),
+          item('Enterrer la carte', '-', bury, !st.card),
+          item('Suspendre la carte', '@', suspend, !st.card),
+          item('Supprimer la note', '⌘⌫', deleteNote, !st.card),
+          item('Réécouter', 'R', speak, !st.card));
+      });
+    }
+
+    // ───────── Rendu ─────────
+    function speakBtn() {
+      return el('button', { class: 'icon-btn speak', type: 'button', title: 'Écouter (R)', 'aria-label': 'Écouter', onClick: speak }, icon('speaker'));
+    }
+
+    function typedResult() {
+      const d = U.diffAnswer(st.typed, st.note.en);
+      const row = (label, chars) => el('div', { class: 'diff-row' }, el('span', { class: 'diff-label' }, label),
+        el('span', null, chars.map((c) => el('span', { class: c.cls }, c.ch))));
+      if (d.correct) return el('div', { class: 'diff' }, row('', d.typed));
+      return el('div', { class: 'diff' }, st.typed.trim() ? row('saisi', d.typed) : null, row('attendu', d.expected));
+    }
+
+    // Carte qui se retourne : recto vert, verso sombre. Glisser → su, ← oublié, ↑ facile.
+    function content() {
+      const isEn = st.card.ord === 0;
+      const spk = () => el('button', { class: 'spk', type: 'button', title: 'Écouter (R)', 'aria-label': 'Écouter',
+        onPointerdown: (e) => e.stopPropagation(), onClick: (e) => { e.stopPropagation(); speak(); } }, icon('speaker'));
+      const phon = () => (st.note.phonetic ? el('div', { class: 'phon2' }, st.note.phonetic) : null);
+      const frontFace = el('div', { class: 'face front-face' },
+        el('span', { class: 'dir' }, isEn ? 'EN → FR' : 'FR → EN'),
+        el('div', { class: 'big', lang: isEn ? 'en' : 'fr' }, front()),
+        isEn ? phon() : null,
+        isEn ? spk() : null);
+      const backFace = el('div', { class: 'face back-face', 'aria-hidden': st.revealed ? null : 'true' },
+        el('span', { class: 'dir' }, isEn ? 'EN → FR' : 'FR → EN'),
+        el('div', { class: 'eyebrow' }, front()),
+        el('div', { class: 'big', lang: isEn ? 'fr' : 'en' }, back()),
+        isEn ? null : phon(),
+        st.note.example ? el('p', { class: 'ex' }, U.highlight(st.note.example, st.note.en)) : null,
+        spk());
+      const inner = el('div', { class: 'flip-inner' }, frontFace, backFace);
+      if (st.revealed) {
+        if (st.animateFlip) { st.animateFlip = false; requestAnimationFrame(() => requestAnimationFrame(() => inner.classList.add('flipped'))); }
+        else inner.classList.add('flipped');
+      }
+      const card = el('div', { class: 'flip', 'aria-label': st.revealed ? 'Retourner la carte' : 'Afficher la réponse' }, inner);
+      gestures(card, inner);
+      const out = [card];
+      if (!st.revealed && typeMode()) {
+        out.push(el('input', { id: 'type-input', class: 'input type-input', type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', lang: 'en', placeholder: 'Tapez la réponse' }));
+      }
+      if (st.revealed && typeMode()) out.push(typedResult());
+      return out;
+    }
+
+    function gestures(card, inner) {
+      let x0 = 0, y0 = 0, dx = 0, dy = 0, down = false, moved = false;
+      card.addEventListener('pointerdown', (e) => {
+        down = true; moved = false; x0 = e.clientX; y0 = e.clientY; dx = dy = 0;
+        card.setPointerCapture(e.pointerId); card.style.transition = 'none';
+      });
+      card.addEventListener('pointermove', (e) => {
+        if (!down) return;
+        dx = e.clientX - x0; dy = e.clientY - y0;
+        if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+        if (st.revealed && moved) card.style.transform = `translate(${dx}px, ${Math.min(dy, 0)}px) rotate(${dx / 18}deg)`;
+      });
+      card.addEventListener('pointerup', () => {
+        if (!down) return;
+        down = false;
+        card.style.transition = 'transform .22s ease-out';
+        if (!moved) { if (!st.revealed) reveal(); else inner.classList.toggle('flipped'); return; }
+        if (st.revealed) {
+          if (dx > 90) return flyOut(card, 1, 3);
+          if (dx < -90) return flyOut(card, -1, 1);
+          if (dy < -110 && Math.abs(dx) < 80) return flyOut(card, 0, 4);
+        }
+        card.style.transform = '';
+      });
+      card.addEventListener('pointercancel', () => { down = false; card.style.transform = ''; });
+    }
+
+    function flyOut(card, dir, rating) {
+      card.style.transition = 'transform .22s ease-in';
+      card.style.transform = dir ? `translate(${dir * 120}vw, 0) rotate(${dir * 18}deg)` : 'translate(0, -120vh)';
+      setTimeout(() => answer(rating), 200);
+    }
+
+    function tally() {
+      const mastered = Store.cardsOfDeck(deck.id).filter((c) => c.type === 'review' && c.ivl >= 21 && !c.suspended).length;
+      const item = (label, n, color, on) => el('div', { class: on ? 'on' : '' },
+        el('i', { style: { background: color } }), el('small', null, label), el('b', null, String(n)));
+      return el('div', { class: 'tally' },
+        item('Apprentissage', st.counts.new + st.counts.learning, '#4B44CE', st.kind === 'new' || st.kind === 'learning'),
+        item('Révision', st.counts.review, '#C9CDD2', st.kind === 'review'),
+        item('Maîtrisées', mastered, '#5DBB8A', false));
+    }
+
+    const PADS = [
+      { rating: 1, cls: 'again', name: 'Raté', ic: 'again' },
+      { rating: 2, cls: 'hard', name: 'Difficile', ic: 'meh' },
+      { rating: 3, cls: 'good', name: 'Correct', ic: 'thumbsup' },
+      { rating: 4, cls: 'easy', name: 'Easy', ic: 'sparkle' }
+    ];
+
+    function bottom() {
+      if (!st.card) return null;
+      const suggest = st.revealed && typeMode() ? (U.diffAnswer(st.typed, st.note.en).correct ? 3 : 1) : null;
+      const press = (r) => {
+        if (!st.revealed) return reveal();
+        const card = U.$('.flip', view);
+        if (card && r !== 2) flyOut(card, r === 4 ? 0 : r === 3 ? 1 : -1, r); else answer(r);
+      };
+      return el('div', { class: 'bottom round' },
+        el('div', { class: 'pads' + (st.revealed ? '' : ' idle') }, PADS.map((p) =>
+          el('button', { class: `pad ${p.cls}${suggest === p.rating ? ' suggested' : ''}`, type: 'button', title: `${p.name} (${p.rating})`, onClick: () => press(p.rating) },
+            el('span', { class: 'disc' }, icon(p.ic)), el('span', null, p.name),
+            el('span', { class: 'ivl2' }, st.revealed ? st.previews[p.rating - 1].label : '')))),
+        el('p', { class: 'hint' }, st.revealed
+          ? 'Glissez → correct · ← raté · ↑ easy'
+          : 'Touchez la carte pour la retourner'));
+    }
+
+    function done() {
+      const waiting = st.nextLearningAt ? Math.max(Math.ceil((st.nextLearningAt - Date.now()) / 60000), 1) : null;
+      return el('div', { class: 'done center' },
+        el('h2', null, 'Félicitations !'),
+        el('p', null, 'Vous avez terminé ce pack pour le moment.'),
+        waiting ? el('p', { class: 'muted' }, `Une carte en apprentissage revient dans ${waiting} min ; elle s'affichera ici.`) : null,
+        el('div', { class: 'actions' }, el('a', { class: 'btn', href: '#/decks' }, 'Packs')));
+    }
+
+    function render() {
+      view.replaceChildren(
+        el('div', { class: 'study-head' },
+          el('a', { class: 'btn small ghost', href: '#/overview/' + deck.id, title: 'Échap' }, '← ', deck.name),
+          st.card ? el('span', { class: 'tools' },
+            el('button', { class: 'btn small ghost', type: 'button', onClick: edit, title: 'Modifier (E)' }, 'Modifier'),
+            el('button', { class: 'btn small ghost', type: 'button', onClick: more }, 'Plus')) : null),
+        st.card ? tally() : null,
+        el('div', { class: 'study-body deck-mode' }, st.card ? content() : done()),
+        bottom());
+      const input = U.$('#type-input', view);
+      if (input) input.focus();
+      else if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    }
+
+    // ───────── Clavier (raccourcis d'Anki) ─────────
+    function onKey(e) {
+      if (e.repeat || document.querySelector('dialog[open]')) return;
+      if (e.target.matches && e.target.matches('input, textarea, select')) {
+        if (e.key === 'Enter' && e.target.id === 'type-input') { e.preventDefault(); reveal(); }
+        return;
+      }
+      if (e.metaKey || e.ctrlKey) {
+        if (e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+        else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); deleteNote(); }
+        return;
+      }
+      if (e.altKey) return;
+      switch (e.key) {
+        case ' ': case 'Enter':
+          e.preventDefault();
+          if (st.card) { if (!st.revealed) reveal(); else answer(3); }
+          break;
+        case '1': case '2': case '3': case '4': if (st.revealed) answer(Number(e.key)); break;
+        case 'r': case 'R': speak(); break;
+        case 'e': case 'E': edit(); break;
+        case '@': suspend(); break;
+        case '-': bury(); break;
+        case 'Escape': leave(); break;
+        default:
+      }
+    }
+    document.addEventListener('keydown', onKey);
+    next();
+
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      clearTimeout(wakeTimer);
+      document.body.classList.remove('studying');
+      if (TTS.supported()) speechSynthesis.cancel();
+    };
+  };
+})(window);
+
+</script>
+  <script>
+/* Ajouter (fenêtre d'ajout d'Anki : Type, Paquet, Recto, Verso) + modifier une note. */
+(function (g) {
+  'use strict';
+  const { el, toast, openDialog, confirmDialog } = U;
+  const S = Scheduler;
+  g.Views = g.Views || {};
+
+  const TYPES = [
+    { key: 'basic', label: 'Basique', dirs: [0] },
+    { key: 'reverse', label: 'Basique (et carte inversée)', dirs: [0, 1] }
+  ];
+
+  Views.add = function (root, params) {
+    const settings = Store.settings();
+    const decks = Store.decks();
+    const last = sessionStorage.getItem('lexi.lastDeck');
+    const deckId0 = params[0] || (decks.some((d) => d.id === last) ? last : decks[0].id);
+
+    const typeSel = el('select', { class: 'input' }, TYPES.map((t) => el('option', { value: t.key, selected: t.key === (settings.noteType || 'reverse') }, t.label)));
+    typeSel.addEventListener('change', () => Store.updateSettings({ noteType: typeSel.value }));
+    const deckSel = el('select', { class: 'input' }, decks.map((d) => el('option', { value: d.id, selected: d.id === deckId0 }, d.name)));
+
+    const recto = el('textarea', { class: 'input', rows: 2, lang: 'en', autocapitalize: 'off' });
+    const verso = el('textarea', { class: 'input', rows: 2 });
+    const dup = el('div', { class: 'warn-line', hidden: true });
+    recto.addEventListener('input', () => {
+      const d = Store.findDuplicate(recto.value);
+      dup.hidden = !d;
+      if (d) dup.textContent = `Doublon : « ${d.en} » existe déjà.`;
+    });
+
+    const submit = (e) => {
+      if (e) e.preventDefault();
+      if (!U.normalize(recto.value)) { toast('Le recto est vide.'); recto.focus(); return; }
+      const deckId = deckSel.value;
+      sessionStorage.setItem('lexi.lastDeck', deckId);
+      Store.addNote({ deckId, en: recto.value, fr: verso.value, directions: TYPES.find((t) => t.key === typeSel.value).dirs });
+      toast('Ajouté');
+      recto.value = ''; verso.value = ''; dup.hidden = true;
+      recto.focus();
+    };
+
+    const form = el('form', { class: 'add', onSubmit: submit },
+      el('div', { class: 'row' }, el('span', null, 'Type'), typeSel),
+      decks.length > 1 ? el('div', { class: 'row' }, el('span', null, 'Pack'), deckSel) : null,
+      el('label', { class: 'field' }, el('span', null, 'Recto'), recto, dup),
+      el('label', { class: 'field' }, el('span', null, 'Verso'), verso),
+      el('div', { class: 'add-footer' },
+        el('span', { class: 'muted', style: { fontSize: '12.5px' } }, el('kbd', null, '⌘ ↩')),
+        el('button', { class: 'btn primary', type: 'submit' }, 'Ajouter')));
+    form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit(e); });
+    root.append(form);
+    setTimeout(() => recto.focus(), 30);
+  };
+
+  // ───────── Modifier une note ─────────
+  const TYPE_LABEL = { new: 'Nouvelle', learning: 'Apprentissage', relearning: 'Réapprentissage', review: 'Révision' };
+
+  function cardLine(card, refresh) {
+    const deck = Store.deck(card.deckId);
+    const today = S.dayNumber(Date.now(), deck.config.rolloverHour);
+    const due = card.type === 'review'
+      ? (card.due <= today ? 'aujourd\'hui' : `dans ${S.formatInterval((card.due - today) * 86400)}`)
+      : card.type === 'new' ? '—' : 'aujourd\'hui';
+    return el('div', { class: 'card-line' },
+      el('div', null,
+        el('b', null, card.ord === 0 ? 'Carte 1' : 'Carte 2 (inversée)'),
+        el('div', { class: 'muted' }, `${card.suspended ? 'Suspendue · ' : ''}${TYPE_LABEL[card.type]} · échéance ${due}`
+          + (card.type !== 'new' ? ` · ${U.plural(card.lapses, 'oubli', 'oublis')}` : ''))),
+      el('div', { class: 'actions', style: { marginTop: 0 } },
+        el('button', { class: 'btn small', type: 'button', onClick: () => { Store.patchCard(card.id, { suspended: !card.suspended }); refresh(); } }, card.suspended ? 'Réactiver' : 'Suspendre'),
+        card.type !== 'new' ? el('button', { class: 'btn small ghost', type: 'button', onClick: async () => {
+          if (await confirmDialog('Oublier cette carte ?', 'Elle redeviendra une carte nouvelle.', { confirmLabel: 'Oublier' })) { Store.forgetCard(card.id); refresh(); }
+        } }, 'Oublier') : null));
+  }
+
+  Views.editNote = function (noteId) {
+    const note = Store.note(noteId);
+    if (!note) return Promise.resolve();
+    return openDialog('Modifier', (close) => {
+      const recto = el('textarea', { class: 'input', rows: 2, lang: 'en' }); recto.value = note.en;
+      const verso = el('textarea', { class: 'input', rows: 2 }); verso.value = note.fr;
+      const example = note.example ? el('textarea', { class: 'input', rows: 2, lang: 'en' }) : null;
+      if (example) example.value = note.example;
+      const cards = el('div', { class: 'card-list' });
+      const paint = () => {
+        const cs = Store.cardsOfNote(noteId);
+        cards.replaceChildren(...cs.map((c) => cardLine(c, paint)));
+        if (!cs.some((c) => c.ord === 1)) cards.append(el('button', { class: 'btn small ghost', type: 'button', onClick: () => { Store.ensureCard(noteId, 1); paint(); } }, '+ Ajouter la carte inversée'));
+      };
+      paint();
+      setTimeout(() => recto.focus(), 30);
+      return el('form', { class: 'dlg-body', onSubmit: (e) => {
+        e.preventDefault();
+        if (!U.normalize(recto.value)) { toast('Le recto est vide.'); return; }
+        Store.updateNote(noteId, { en: recto.value, fr: verso.value, ...(example ? { example: example.value } : {}) });
+        close(true);
+      } },
+        el('label', { class: 'field' }, el('span', null, 'Recto'), recto),
+        el('label', { class: 'field' }, el('span', null, 'Verso'), verso),
+        example ? el('label', { class: 'field' }, el('span', null, 'Exemple'), example) : null,
+        el('div', { class: 'field' }, el('span', null, 'Cartes'), cards),
+        el('div', { class: 'dlg-actions spread' },
+          el('div', { class: 'left' }, el('button', { class: 'btn danger-ghost', type: 'button', onClick: async () => {
+            if (await confirmDialog('Supprimer la note ?', `« ${note.en} » et ses cartes seront supprimées.`, { confirmLabel: 'Supprimer', danger: true })) {
+              Store.deleteNote(noteId); close(true);
+            }
+          } }, 'Supprimer')),
+          el('div', { class: 'right' },
+            el('button', { class: 'btn', type: 'button', onClick: () => close() }, 'Annuler'),
+            el('button', { class: 'btn primary', type: 'submit' }, 'Enregistrer'))));
+    }, { wide: true });
+  };
+})(window);
+
+</script>
+  <script>
+/* Parcourir : un tableau de toutes les notes, recherche, clic pour modifier. */
+(function (g) {
+  'use strict';
+  const { el } = U;
+  const S = Scheduler;
+  g.Views = g.Views || {};
+
+  const PAGE = 200;
+
+  function dueLabel(cards) {
+    const live = cards.filter((c) => !c.suspended);
+    if (!live.length) return '(suspendue)';
+    if (live.every((c) => c.type === 'new')) return 'Nouvelle';
+    if (live.some((c) => c.type === 'learning' || c.type === 'relearning')) return 'Aujourd\'hui';
+    const deck = Store.deck(live[0].deckId);
+    const today = S.dayNumber(Date.now(), deck.config.rolloverHour);
+    const due = Math.min(...live.filter((c) => c.type === 'review').map((c) => c.due));
+    if (due <= today) return 'Aujourd\'hui';
+    return U.fmtDate(S.dayStartMs(due, deck.config.rolloverHour, Date.now()));
+  }
+
+  Views.browse = function (root) {
+    const decks = Store.decks();
+    const many = decks.length > 1;
+    let limit = PAGE;
+    const q = el('input', { class: 'input', type: 'search', placeholder: 'Rechercher', autocomplete: 'off' });
+    const deckSel = el('select', { class: 'input', style: { maxWidth: '200px' } },
+      el('option', { value: '' }, 'Tous les packs'), decks.map((d) => el('option', { value: d.id }, d.name)));
+    const count = el('p', { class: 'muted', style: { fontSize: '13px', margin: '0 0 8px' } });
+    const body = el('tbody');
+    const more = el('div', { class: 'actions' });
+
+    function render() {
+      const needle = U.normalize(q.value).toLowerCase();
+      const notes = Store.notes().filter((n) => (!deckSel.value || n.deckId === deckSel.value)
+        && (!needle || n.en.toLowerCase().includes(needle) || n.fr.toLowerCase().includes(needle)))
+        .slice().reverse();
+      count.textContent = U.plural(notes.length, 'note', 'notes');
+      body.replaceChildren(...notes.slice(0, limit).map((n) => {
+        const cards = Store.cardsOfNote(n.id);
+        return el('tr', { class: cards.length && cards.every((c) => c.suspended) ? 'suspended' : '', onClick: () => Views.editNote(n.id).then(render) },
+          el('td', null, n.en), el('td', null, n.fr),
+          el('td', { class: 'opt-col', style: { whiteSpace: 'nowrap' } }, dueLabel(cards)),
+          many ? el('td', { class: 'opt-col' }, (Store.deck(n.deckId) || {}).name) : null);
+      }));
+      more.replaceChildren(notes.length > limit ? el('button', { class: 'btn', type: 'button', onClick: () => { limit += PAGE; render(); } }, 'Afficher plus') : '');
+    }
+    q.addEventListener('input', () => { limit = PAGE; render(); });
+    deckSel.addEventListener('change', () => { limit = PAGE; render(); });
+
+    root.append(
+      el('div', { class: 'browse-bar' }, q, many ? deckSel : null),
+      count,
+      el('table', { class: 'grid' },
+        el('thead', null, el('tr', null, el('th', null, 'Recto'), el('th', null, 'Verso'), el('th', { class: 'opt-col' }, 'Échéance'), many ? el('th', { class: 'opt-col' }, 'Pack') : null)),
+        body),
+      more);
+    render();
+    setTimeout(() => q.focus(), 30);
+  };
+})(window);
+
+</script>
+  <script>
+/* Statistiques : aujourd'hui, prévisions, révisions passées, état des cartes. */
+(function (g) {
+  'use strict';
+  const { el } = U;
+  const S = Scheduler;
+  g.Views = g.Views || {};
+
+  let tip = null;
+  function showTip(e, text) {
+    if (!tip) { tip = el('div', { class: 'tip-pop', role: 'tooltip' }); document.body.append(tip); }
+    tip.textContent = text; tip.hidden = false;
+    const r = e.currentTarget.getBoundingClientRect();
+    tip.style.left = Math.max(4, Math.min(r.left + r.width / 2 + scrollX - tip.offsetWidth / 2, document.documentElement.clientWidth - tip.offsetWidth - 4)) + 'px';
+    tip.style.top = (r.top + scrollY - tip.offsetHeight - 6) + 'px';
+  }
+  const hideTip = () => { if (tip) tip.hidden = true; };
+
+  /** Colonnes (1 ou 2 séries empilées). data : [{label, a, b}] */
+  function columns(data) {
+    const max = Math.max(1, ...data.map((d) => d.a + (d.b || 0)));
+    return el('div', { class: 'columns', style: { gridTemplateColumns: `repeat(${data.length}, 1fr)` } }, data.map((d) => {
+      const total = d.a + (d.b || 0);
+      if (!total) return el('div', { class: 'col empty-col', onMouseenter: (e) => showTip(e, `${d.label} : 0`), onMouseleave: hideTip });
+      return el('div', {
+        class: 'col', style: { height: Math.max(3, (total / max) * 100) + '%' }, tabindex: 0,
+        onMouseenter: (e) => showTip(e, d.tip || `${d.label} : ${total}`), onMouseleave: hideTip, onFocus: (e) => showTip(e, d.tip || `${d.label} : ${total}`), onBlur: hideTip
+      }, d.a ? el('div', { class: 'a', style: { flex: d.a } }) : null, d.b ? el('div', { class: 'b', style: { flex: d.b } }) : null);
+    }));
+  }
+
+  Views.stats = function (root) {
+    const now = Date.now();
+    const roll = S.DEFAULT_CONFIG.rolloverHour;
+    const today = S.dayNumber(now, roll);
+    const cards = Store.cards();
+    const log = Store.data.revlog;
+    const dayLabel = (d) => new Date(S.dayStartMs(d, roll, now)).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+
+    // Aujourd'hui
+    const t = Store.todayCounters(null, now);
+    const todayText = t.studied
+      ? `${U.plural(t.studied, 'carte étudiée', 'cartes étudiées')} en ${Math.max(1, Math.round(t.timeMs / 60000))} min. ${U.plural(t.again, 'oubli', 'oublis')} (${Math.round((1 - t.again / t.studied) * 100)} % de réussite).`
+      : 'Aucune carte étudiée aujourd\'hui.';
+
+    // Prévisions (30 j)
+    const fc = Array.from({ length: 30 }, (_, i) => ({ label: i === 0 ? 'Aujourd\'hui' : dayLabel(today + i), a: 0 }));
+    for (const c of cards) {
+      if (c.suspended || c.type !== 'review') continue;
+      const i = Math.max(0, c.due - today);
+      if (i < 30) fc[i].a++;
+    }
+    const fcTotal = fc.reduce((s, d) => s + d.a, 0);
+
+    // Révisions passées (30 j)
+    const hist = Array.from({ length: 30 }, (_, i) => ({ day: today - 29 + i, a: 0, b: 0 }));
+    for (const r of log) {
+      const i = S.dayNumber(r.id, roll) - (today - 29);
+      if (i >= 0 && i < 30) { if (r.rating === 1) hist[i].b++; else hist[i].a++; }
+    }
+    for (const h of hist) { h.label = dayLabel(h.day); h.tip = `${h.label} : ${h.a + h.b} (${h.b} oubli${h.b > 1 ? 's' : ''})`; }
+
+    // Rétention réelle (révisions des 30 derniers jours, hors apprentissage)
+    const rev = log.filter((r) => r.kind === 'review' && S.dayNumber(r.id, roll) > today - 30);
+    const retention = rev.length ? Math.round((rev.filter((r) => r.rating > 1).length / rev.length) * 100) + ' %' : '—';
+
+    // Nombre de cartes
+    const n = { new: 0, learning: 0, young: 0, mature: 0, suspended: 0 };
+    for (const c of cards) {
+      if (c.suspended) n.suspended++;
+      else if (c.type === 'new') n.new++;
+      else if (c.type !== 'review') n.learning++;
+      else if (c.ivl >= 21) n.mature++;
+      else n.young++;
+    }
+    const kv = (pairs) => el('div', { class: 'kv' }, pairs.flatMap(([k, v]) => [el('div', null, k), el('div', null, String(v))]));
+
+    root.append(el('div', { class: 'stats' },
+      el('section', null, el('h2', null, 'Aujourd\'hui'), el('p', { class: 'cap', style: { marginBottom: 0 } }, todayText)),
+      el('section', null, el('h2', null, 'Prévisions'),
+        el('p', { class: 'cap' }, fcTotal ? `Révisions prévues sur 30 jours : ${fcTotal}` : 'Aucune révision prévue sur 30 jours.'),
+        columns(fc), el('div', { class: 'axis' }, el('span', null, 'Aujourd\'hui'), el('span', null, fc[29].label))),
+      el('section', null, el('h2', null, 'Révisions'),
+        el('p', { class: 'cap' }, 'Réponses par jour, 30 derniers jours'),
+        columns(hist), el('div', { class: 'axis' }, el('span', null, hist[0].label), el('span', null, 'Aujourd\'hui')),
+        el('div', { class: 'legend' },
+          el('span', null, el('i', { style: { background: 'var(--accent)' } }), 'Réussies'),
+          el('span', null, el('i', { style: { background: 'var(--again)', opacity: .75 } }), 'Oubliées'))),
+      el('section', null, el('h2', null, 'Cartes'),
+        kv([['Nouvelles', n.new], ['Apprentissage', n.learning], ['Jeunes (< 21 j)', n.young], ['Matures (≥ 21 j)', n.mature], ['Suspendues', n.suspended], ['Total', cards.length], ['Rétention réelle (30 j)', retention]]))));
+
+    return () => { if (tip) { tip.remove(); tip = null; } };
+  };
+})(window);
+
+</script>
+  <script>
+/* Réglages, sauvegarde, import (Anki « Notes en texte brut », CSV, TSV). */
+(function (g) {
+  'use strict';
+  const { el, icon, toast, openDialog, confirmDialog, TTS } = U; // eslint-disable-line no-unused-vars
+  g.Views = g.Views || {};
+
+  // ───────── Import ─────────
+  const decodeEntities = (s) => { const t = document.createElement('textarea'); t.innerHTML = s; return t.value; };
+  /** Nettoie un champ exporté par Anki : HTML, [sound:…], espaces. */
+  const cleanField = (s) => U.normalize(decodeEntities(String(s || '')
+    .replace(/\[sound:[^\]]*\]/g, ' ')
+    .replace(/<br\s*\/?>|<\/div>|<\/p>/gi, ' ')
+    .replace(/<[^>]+>/g, '')));
+
+  /** Lit un export texte d'Anki (en-têtes « #separator:… », « #columns:… ») ou un CSV/TSV ordinaire. */
+  function parseImport(text) {
+    const lines = text.replace(/^﻿/, '').split(/\r?\n/);
+    const headers = {};
+    while (lines.length && lines[0].startsWith('#')) {
+      const m = lines.shift().match(/^#([^:]+):(.*)$/);
+      if (m) headers[m[1].trim().toLowerCase()] = m[2].trim();
+    }
+    const sepMap = { tab: '\t', semicolon: ';', comma: ',', pipe: '|', space: ' ', colon: ':' };
+    const body = lines.join('\n');
+    const sep = sepMap[(headers.separator || '').toLowerCase()] || U.detectDelimiter(body);
+    const rows = U.parseDelimited(body, sep).map((r) => r.map(cleanField));
+    const names = headers.columns ? headers.columns.split(sep) : null;
+    const tagsCol = headers['tags column'] ? Number(headers['tags column']) - 1 : -1;
+    const width = Math.max(0, ...rows.map((r) => r.length));
+    return { rows, names, width, tagsCol, isAnki: Object.keys(headers).length > 0 };
+  }
+
+  function guessColumns(parsed) {
+    const n = parsed.names ? parsed.names.map((x) => x.toLowerCase()) : [];
+    const find = (re, fallback) => { const i = n.findIndex((x) => re.test(x)); return i >= 0 ? i : fallback; };
+    return {
+      en: find(/^(front|recto|english|anglais|word|en)$/, 0),
+      fr: find(/^(back|verso|french|français|francais|translation|fr)$/, 1),
+      example: find(/example|exemple|sentence|phrase|context/, parsed.width > 2 ? 2 : -1),
+      tags: parsed.tagsCol
+    };
+  }
+
+  Views.importDialog = function () {
+    return openDialog('Importer des cartes', (close) => {
+      let parsed = null, map = null;
+      const body = el('div', { class: 'dlg-body' });
+      const fileInput = el('input', { type: 'file', accept: '.txt,.csv,.tsv,text/plain,text/csv', hidden: true });
+      const drop = el('label', { class: 'drop' },
+        icon('upload'), el('b', null, 'Choisir un fichier'), el('span', null, '.txt exporté d\'Anki, .csv ou .tsv'), fileInput);
+      const paste = el('textarea', { class: 'input', rows: 3, placeholder: 'Ou collez vos lignes ici : recto ⇥ verso' });
+      const step2 = el('div', { style: { display: 'grid', gap: '14px' } });
+
+      const load = (text, name = '') => {
+        parsed = parseImport(text);
+        if (!parsed.rows.length) { toast('Aucune ligne lisible dans ce fichier.'); return; }
+        map = guessColumns(parsed);
+        renderStep2(name.replace(/\.[^.]+$/, ''));
+      };
+      fileInput.addEventListener('change', () => { const f = fileInput.files[0]; if (f) f.text().then((t) => load(t, f.name)); });
+      drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+      drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+      drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) f.text().then((t) => load(t, f.name)); });
+      paste.addEventListener('change', () => { if (paste.value.trim()) load(paste.value, 'Import'); });
+
+      function colSelect(key, optional) {
+        const opts = [];
+        if (optional) opts.push(el('option', { value: -1, selected: map[key] === -1 }, '— aucune —'));
+        for (let i = 0; i < parsed.width; i++) {
+          const sample = (parsed.rows[0] && parsed.rows[0][i]) || '';
+          const label = `Colonne ${i + 1}${parsed.names && parsed.names[i] ? ' · ' + parsed.names[i] : ''}${sample ? ' — « ' + sample.slice(0, 28) + ' »' : ''}`;
+          opts.push(el('option', { value: i, selected: map[key] === i }, label));
+        }
+        const s = el('select', { class: 'input' }, opts);
+        s.addEventListener('change', () => { map[key] = Number(s.value); preview(); });
+        return s;
+      }
+
+      const previewBox = el('div');
+      function preview() {
+        const get = (r, k) => (map[k] >= 0 ? r[map[k]] || '' : '');
+        previewBox.replaceChildren(el('table', { class: 'preview-table' },
+          el('tr', null, el('th', null, 'Recto'), el('th', null, 'Verso'), el('th', null, 'Exemple')),
+          parsed.rows.slice(0, 4).map((r) => el('tr', null, el('td', null, get(r, 'en')), el('td', null, get(r, 'fr')), el('td', null, get(r, 'example'))))));
+      }
+
+      function renderStep2(defaultName) {
+        const deckSel = el('select', { class: 'input' },
+          Store.decks().map((d) => el('option', { value: d.id }, d.name)),
+          el('option', { value: '__new' }, `Nouveau pack « ${defaultName || 'Import'} »`));
+        const both = el('input', { type: 'checkbox', checked: (Store.settings().noteType || 'reverse') === 'reverse' });
+        const skipDup = el('input', { type: 'checkbox', checked: true });
+        step2.replaceChildren(
+          el('p', null, el('b', null, U.plural(parsed.rows.length, 'ligne trouvée', 'lignes trouvées')), parsed.isAnki ? ' · export Anki reconnu' : ''),
+          el('div', { class: 'grid-2' },
+            el('label', { class: 'field' }, el('span', null, 'Recto'), colSelect('en')),
+            el('label', { class: 'field' }, el('span', null, 'Verso'), colSelect('fr')),
+            el('label', { class: 'field' }, el('span', null, 'Exemple'), colSelect('example', true)),
+            el('label', { class: 'field' }, el('span', null, 'Pack'), deckSel)),
+          previewBox,
+          el('label', { class: 'check-row' }, both, 'Ajouter aussi la carte inversée'),
+          el('label', { class: 'check-row' }, skipDup, 'Ignorer les doublons'),
+          el('div', { class: 'dlg-actions' },
+            el('button', { class: 'btn', type: 'button', onClick: () => close() }, 'Annuler'),
+            el('button', { class: 'btn primary', type: 'button', onClick: () => {
+              let deckId = deckSel.value;
+              if (deckId === '__new') deckId = Store.addDeck(defaultName || 'Import').id;
+              let added = 0, skipped = 0;
+              for (const r of parsed.rows) {
+                const en = r[map.en] || '', fr = r[map.fr] || '';
+                if (!U.normalize(en) || !U.normalize(fr)) { skipped++; continue; }
+                if (skipDup.checked && Store.findDuplicate(en)) { skipped++; continue; }
+                Store.addNote({
+                  deckId, en, fr, example: map.example >= 0 ? r[map.example] || '' : '',
+                  directions: both.checked ? [0, 1] : [0]
+                });
+                added++;
+              }
+              toast(`${U.plural(added, 'note importée', 'notes importées')}${skipped ? ` · ${skipped} ignorée(s)` : ''}`);
+              close(true);
+            } }, 'Importer')));
+        preview();
+        drop.hidden = true; paste.hidden = true;
+      }
+
+      body.append(
+        el('p', { class: 'muted' }, 'Fichier texte, CSV ou TSV : une ligne par carte, recto puis verso. Depuis Anki : Fichier › Exporter… › « Notes en texte brut ».'),
+        drop, paste, step2);
+      return body;
+    }, { wide: true });
+  };
+
+  // ───────── Réglages ─────────
+  Views.settings = function (root) {
+    const st = Store.settings();
+    const set = (patch) => Store.updateSettings(patch);
+    const row = (label, help, control) => el('div', { class: 'set-row' }, el('div', { class: 'l' }, el('span', null, label), help ? el('small', null, help) : null), control);
+    const seg = (options, value, onPick) => {
+      const box = el('div', { class: 'seg' });
+      const paint = (v) => box.replaceChildren(...options.map(([k, label]) => el('button', { type: 'button', class: k === v ? 'on' : '', onClick: () => { onPick(k); paint(k); } }, label)));
+      paint(value);
+      return box;
+    };
+    const toggle = (checked, onChange) => {
+      const i = el('input', { type: 'checkbox', checked });
+      i.addEventListener('change', () => onChange(i.checked));
+      return i;
+    };
+    const rate = el('input', { type: 'range', min: 0.6, max: 1.2, step: 0.05, value: st.rate, style: { accentColor: 'var(--accent)' } });
+    rate.addEventListener('change', () => set({ rate: Number(rate.value) }));
+
+    const restore = el('input', { type: 'file', accept: '.json,application/json', hidden: true });
+    restore.addEventListener('change', async () => {
+      const f = restore.files[0]; if (!f) return;
+      if (!(await confirmDialog('Restaurer cette sauvegarde ?', 'Toutes vos données actuelles seront remplacées par celles du fichier.', { confirmLabel: 'Restaurer', danger: true }))) return;
+      try { Store.importJSON(await f.text()); applyTheme(); toast('Sauvegarde restaurée'); Router.go('#/decks'); }
+      catch (e) { toast(e.message || 'Fichier invalide', { kind: 'warn' }); }
+    });
+
+    // ── Synchronisation Google Sheet
+    const sc = Store.sync();
+    const urlIn = el('input', { class: 'input', type: 'url', placeholder: 'https://script.google.com/macros/s/…/exec', value: sc.url, autocomplete: 'off', spellcheck: 'false' });
+    const keyIn = el('input', { class: 'input', type: 'password', placeholder: 'Clé affichée par setup()', value: sc.key, autocomplete: 'off' });
+    const status = el('p', { class: 'muted', style: { fontSize: '13px' } });
+    const ago = (ms) => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'à l\'instant' : m < 60 ? `il y a ${m} min` : `le ${U.fmtDate(ms)}`; };
+    const paintStatus = () => {
+      const s = Store.sync();
+      const txt = !Sync.configured() ? 'Non configurée : les cartes restent sur cet appareil.'
+        : Sync.state === 'syncing' ? 'Synchronisation…'
+        : Sync.state === 'error' ? 'Erreur : ' + Sync.error
+        : Sync.state === 'pending' ? 'Modifications en attente d\'envoi.'
+        : s.lastSync ? 'À jour · dernière synchro ' + ago(s.lastSync) : 'Prête.';
+      status.textContent = txt;
+      status.style.color = Sync.state === 'error' ? 'var(--again)' : '';
+    };
+    const offState = Sync.onState(paintStatus);
+    paintStatus();
+    const saveSync = async () => {
+      const url = urlIn.value.trim(), key = keyIn.value.trim();
+      if (url && !/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { toast('L\'adresse doit être celle du script (script.google.com/…/exec).', { kind: 'warn' }); return; }
+      const s = Store.sync();
+      if (url !== s.url) { s.since = 0; s.revlogFrom = 0; } // autre Sheet : on repart de zéro
+      s.url = url; s.key = key; Store.save(true);
+      if (Sync.configured()) { await Sync.run(); toast(Sync.state === 'error' ? 'Échec : ' + Sync.error : 'Synchronisé', { kind: Sync.state === 'error' ? 'warn' : 'info' }); }
+      paintStatus();
+    };
+
+    root.append(el('div', { class: 'settings' },
+      el('h1', null, 'Réglages'),
+      el('div', { class: 'set-card' },
+        el('div', { class: 'l' }, el('b', null, 'Synchronisation Google Sheet'),
+          el('small', { class: 'muted', style: { display: 'block', fontSize: '12.5px' } }, 'Mêmes cartes et même progression sur tous vos appareils. L\'adresse et la clé restent sur cet appareil.')),
+        el('label', { class: 'field' }, el('span', null, 'Adresse du script'), urlIn),
+        el('label', { class: 'field' }, el('span', null, 'Clé'), keyIn),
+        status,
+        el('div', { class: 'actions', style: { justifyContent: 'flex-start', marginTop: 0 } },
+          el('button', { class: 'btn primary', type: 'button', onClick: saveSync }, 'Enregistrer et synchroniser'),
+          Sync.configured() ? el('button', { class: 'btn', type: 'button', onClick: () => Sync.run() }, 'Synchroniser maintenant') : null)),
+      el('div', { class: 'set-card' },
+        row('Apparence', null, seg([['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']], st.theme, (v) => { set({ theme: v }); applyTheme(); })),
+        row('Taper la réponse', 'Sur les cartes inversées : écrire le recto, puis voir la correction.', toggle(st.typeAnswer, (v) => set({ typeAnswer: v })))),
+      el('div', { class: 'set-card' },
+        row('Accent', null, seg([['en-GB', 'Britannique'], ['en-US', 'Américain']], st.accent, (v) => set({ accent: v }))),
+        row('Vitesse de lecture', null, el('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, rate,
+          el('button', { class: 'btn small', type: 'button', onClick: () => TTS.speak('Nice to meet you.', { lang: Store.settings().accent, rate: Number(rate.value) }) }, 'Tester'))),
+        row('Lecture automatique', 'Prononcer le recto à l\'affichage.', toggle(st.autoplay, (v) => set({ autoplay: v }))),
+        TTS.supported() ? null : el('p', { class: 'warn-line' }, 'La synthèse vocale n\'est pas disponible dans ce navigateur.')),
+      el('div', { class: 'set-card' },
+        el('p', { class: 'muted', style: { fontSize: '13.5px' } }, Sync.configured()
+          ? 'Vos cartes sont sur cet appareil et dans votre Google Sheet.'
+          : 'Vos cartes sont enregistrées dans ce navigateur, sur cet appareil. Exportez une sauvegarde de temps en temps.'),
+        el('div', { class: 'actions', style: { justifyContent: 'flex-start', marginTop: 0 } },
+          el('button', { class: 'btn', type: 'button', onClick: () => U.download(`imp-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`, Store.exportJSON(), 'application/json') }, 'Exporter une sauvegarde'),
+          el('button', { class: 'btn', type: 'button', onClick: () => restore.click() }, 'Restaurer'), restore,
+          el('button', { class: 'btn', type: 'button', onClick: () => Views.importDialog() }, 'Importer un fichier'),
+          el('button', { class: 'btn', type: 'button', onClick: () => {
+            const lines = Store.notes().map((n) => [n.en, n.fr, (Store.deck(n.deckId) || {}).name || ''].map(U.csvCell).join('\t'));
+            U.download('imp-notes.txt', '#separator:tab\n#columns:Recto\tVerso\tPack\n' + lines.join('\n'));
+          } }, 'Exporter en texte')),
+        el('div', null, el('button', { class: 'btn danger-ghost', type: 'button', onClick: async () => {
+          const msg = Sync.configured()
+            ? 'Les données de cet appareil seront effacées, puis rechargées depuis le Google Sheet (le Sheet n\'est pas modifié).'
+            : 'Packs, cartes et historique seront supprimés de cet appareil.';
+          if (await confirmDialog('Tout effacer ?', msg, { confirmLabel: 'Tout effacer', danger: true })) {
+            Store.reset(); applyTheme(); toast('Données effacées'); Router.go('#/decks'); Sync.run();
+          }
+        } }, 'Effacer cet appareil')))));
+    return offState;
+  };
+})(window);
+
+</script>
+  <script>
+/* Démarrage, routeur (#/route/param) et navigation. */
+(function (g) {
+  'use strict';
+  const { icon, toast } = U;
+
+  const ROUTES = {
+    decks: Views.decks, overview: Views.overview, study: Views.study, add: Views.add,
+    browse: Views.browse, stats: Views.stats, settings: Views.settings
+  };
+
+  let cleanup = null, current = null;
+  const root = document.getElementById('view');
+
+  function render() {
+    const [name = 'decks', ...params] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+    const view = ROUTES[name] ? name : 'decks';
+    if (current === 'study' && view !== 'study' && Store.hasPending()) Sync.run(); // fin de séance : on envoie
+    current = view;
+    if (typeof cleanup === 'function') cleanup();
+    cleanup = null;
+    root.replaceChildren();
+    const active = view === 'overview' || view === 'study' ? 'decks' : view;
+    for (const a of document.querySelectorAll('[data-route]')) a.classList.toggle('active', a.dataset.route === active);
+    cleanup = ROUTES[view](root, params) || null;
+    if (!g.__keepScroll) window.scrollTo(0, 0);
+    g.__keepScroll = false;
+  }
+
+  g.Router = {
+    go: (hash) => { if (location.hash === hash) render(); else location.hash = hash; },
+    refresh: () => { g.__keepScroll = true; render(); }
+  };
+
+  function applyTheme() {
+    const t = Store.settings().theme;
+    if (t === 'auto') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', t);
+  }
+  g.applyTheme = applyTheme;
+
+  const gear = document.getElementById('settings-link');
+  const dot = U.el('span', { class: 'sync-dot', 'aria-hidden': 'true' });
+  gear.append(icon('gear'), dot);
+
+  // Pastille sur l'engrenage : verte = à jour, orange = en attente / en cours, rouge = erreur.
+  let lastErr = '';
+  Sync.onState((state, err) => {
+    if (state === 'changed') { if (current !== 'study') Router.refresh(); return; }
+    dot.dataset.state = state;
+    gear.title = state === 'error' ? 'Synchro : ' + err : 'Réglages';
+    if (state === 'error' && err !== lastErr && err !== 'Hors ligne') toast('Synchro impossible : ' + err, { kind: 'warn', ms: 6000 });
+    lastErr = state === 'error' ? err : '';
+  });
+
+  Store.onError(() => toast('Impossible d\'enregistrer : le stockage du navigateur est plein ou bloqué. Exportez une sauvegarde.', { kind: 'warn', ms: 8000 }));
+  Store.load();
+  applyTheme();
+  window.addEventListener('hashchange', render);
+  render();
+  Sync.refreshState();
+  if (Sync.configured()) Sync.run();
+
+  // Mode hors ligne (PWA) — uniquement servi en http(s), pas en file://
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})(window);
+
+</script>
+</body>
+</html>
